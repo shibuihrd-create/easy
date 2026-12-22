@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>KTU SAMARTH — Cloud Result Repository</title>
   <link rel="stylesheet" href="style.css">
-  <!-- CDN Libraries (No server needed) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
@@ -51,19 +50,27 @@
           <label>Batch
             <select id="filterBatch"><option value="">All Batches</option></select>
           </label>
+          <label>Entry Type
+            <select id="filterEntry">
+              <option value="">All</option>
+              <option value="REGULAR">Regular</option>
+              <option value="LATERAL">Lateral Entry</option>
+            </select>
+          </label>
           <label>Status
             <select id="filterStatus">
               <option value="">All</option>
               <option value="PASS">PASS</option>
               <option value="FAIL">FAIL</option>
               <option value="ABSENT">ABSENT</option>
+              <option value="WITHHELD">WITHHELD</option>
             </select>
           </label>
           <label>Register No
-            <input type="text" id="filterRegNo" placeholder="e.g., KSD23CS001">
+            <input type="text" id="filterRegNo" placeholder="e.g., KSD23CS001 or LKSD23ME027">
           </label>
           <label>Course Code
-            <input type="text" id="filterCourse" placeholder="e.g., CST201">
+            <input type="text" id="filterCourse" placeholder="e.g., CST302">
           </label>
         </div>
 
@@ -77,12 +84,11 @@
 
       <p id="queryStatus" class="status-text"></p>
 
-      <!-- SUMMARY CARDS -->
       <div class="summary-grid" id="summaryGrid">
         <div class="stat-card"><span id="statRecords">0</span><small>Course Records</small></div>
         <div class="stat-card"><span id="statStudents">0</span><small>Unique Students</small></div>
         <div class="stat-card"><span id="statPass">0</span><small>Passed</small></div>
-        <div class="stat-card"><span id="statFail">0</span><small>Failed / Absent</small></div>
+        <div class="stat-card"><span id="statFail">0</span><small>Failed / AB / WH</small></div>
       </div>
 
       <div class="table-wrap">
@@ -90,10 +96,12 @@
           <thead>
             <tr>
               <th>Register No</th>
+              <th>Type</th>
               <th>Dept</th>
               <th>Batch</th>
               <th>Exam</th>
               <th>Course Code</th>
+              <th>Course Name</th>
               <th>Grade</th>
               <th>Status</th>
             </tr>
@@ -107,32 +115,12 @@
     <div id="uploadTab" class="tab-pane">
       <div class="card">
         <h2>Upload KTU Result PDF(s) to Cloud Database</h2>
-        <p class="hint">Select one or more KTU result PDFs. The browser will extract Register Numbers, Courses, and Grades and store them in Supabase.</p>
+        <p class="hint">Exam Name, Semester, Scheme, Exam Centre, Generated Date, Course Names, and all Regular/Lateral Entry student grades are read automatically from the PDF.</p>
 
         <form id="uploadForm" class="upload-form">
-          <label>Exam Name / Title
-            <input type="text" id="examNameInput" placeholder="e.g., B.Tech S4 (R,S) Exam May 2026" required>
+          <label>Exam Name / Title (auto-detected from PDF if left blank)
+            <input type="text" id="examNameInput" placeholder="Leave blank to read automatically from PDF">
           </label>
-          <div class="filter-grid">
-            <label>Semester
-              <select id="semesterInput">
-                <option value="S1">S1</option>
-                <option value="S2">S2</option>
-                <option value="S3">S3</option>
-                <option value="S4">S4</option>
-                <option value="S5">S5</option>
-                <option value="S6">S6</option>
-                <option value="S7">S7</option>
-                <option value="S8">S8</option>
-              </select>
-            </label>
-            <label>Scheme
-              <select id="schemeInput">
-                <option value="2019">2019 Scheme</option>
-                <option value="2024">2024 Scheme</option>
-              </select>
-            </label>
-          </div>
           <label>Select PDF File(s)
             <input type="file" id="pdfFilesInput" accept="application/pdf" multiple required>
           </label>
