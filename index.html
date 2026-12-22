@@ -3,16 +3,72 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KTU Academic Portal</title>
+  <title>KTU SAMARTH — Academic Portal</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 600px; margin: 80px auto; text-align: center; padding: 0 20px; }
-    a { display: block; margin: 16px 0; padding: 16px; background: #1e3a8a; color: #fff; text-decoration: none; border-radius: 8px; font-weight: bold; }
-    a:hover { opacity: 0.9; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      max-width: 620px;
+      margin: 70px auto;
+      text-align: center;
+      padding: 0 20px;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .portal-header {
+      margin-bottom: 36px;
+    }
+    h1 {
+      font-size: 2.6rem;
+      font-weight: 800;
+      letter-spacing: 3px;
+      margin: 0 0 10px;
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .divider {
+      width: 64px;
+      height: 4px;
+      margin: 0 auto 14px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #1e3a8a, #3b82f6);
+    }
+    h3 {
+      font-size: 1rem;
+      font-weight: 500;
+      color: #475569;
+      letter-spacing: 0.6px;
+      line-height: 1.5;
+      margin: 0;
+    }
+    a {
+      display: block;
+      margin: 16px 0;
+      padding: 16px 20px;
+      background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 1.05rem;
+      box-shadow: 0 4px 12px rgba(30, 58, 138, 0.18);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    }
+    a:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(30, 58, 138, 0.28);
+      opacity: 0.96;
+    }
   </style>
 </head>
 <body>
-  <h1>KTU SAMARTH</h1>
-  <h3>Student Academic Monitoring And Result Tracking Hub</h3>
+  <div class="portal-header">
+    <h1>KTU SAMARTH</h1>
+    <div class="divider"></div>
+    <h3>Student Academic Monitoring And Result Tracking Hub</h3>
+  </div>
   <a href="./exam/">1. Exam Seating Allocation</a>
   <a href="./ktu/">2. KTU Result Analyzer</a>
 </body>
