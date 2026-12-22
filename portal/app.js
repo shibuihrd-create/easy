@@ -1,5 +1,5 @@
 // Replace with your Supabase Project URL and Publishable/anon key
-const SUPABASE_URL = 'https://sidfokqnpzcwhocacsze.supabase.co/rest/v1/';
+const SUPABASE_URL = 'https://sidfokqnpzcwhocacsze.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_abtLcn4IJT23wP6Kr5tNFA_d4LV2vgW';
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
