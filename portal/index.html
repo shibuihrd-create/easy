@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KTU SAMARTH — Cloud Result Repository</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- CDN Libraries (No server needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <!-- KTU SAMARTH HEADER -->
+    <div class="portal-header">
+      <h1>
+        KTU
+        <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
+      </h1>
+      <div class="divider"></div>
+      <h3>
+        <span class="cap c1">S</span>tudent
+        <span class="cap c2">A</span>cademic
+        <span class="cap c3">M</span>onitoring
+        <span class="cap c4">A</span>nd
+        <span class="cap c5">R</span>esult
+        <span class="cap c6">T</span>racking
+        <span class="cap c7">H</span>ub
+      </h3>
+    </div>
+
+    <!-- TABS -->
+    <div class="tab-nav">
+      <button type="button" class="tab-btn active" data-tab="retrieveTab">Retrieve &amp; Filter Results</button>
+      <button type="button" class="tab-btn" data-tab="uploadTab">Upload PDFs (Admin)</button>
+    </div>
+
+    <!-- TAB 1: PUBLIC RETRIEVE & FILTER -->
+    <div id="retrieveTab" class="tab-pane active">
+      <div class="card filter-card">
+        <div class="filter-grid">
+          <label>Exam
+            <select id="filterExam"><option value="">All Exams</option></select>
+          </label>
+          <label>Department
+            <select id="filterDept"><option value="">All Departments</option></select>
+          </label>
+          <label>Batch
+            <select id="filterBatch"><option value="">All Batches</option></select>
+          </label>
+          <label>Status
+            <select id="filterStatus">
+              <option value="">All</option>
+              <option value="PASS">PASS</option>
+              <option value="FAIL">FAIL</option>
+              <option value="ABSENT">ABSENT</option>
+            </select>
+          </label>
+          <label>Register No
+            <input type="text" id="filterRegNo" placeholder="e.g., KSD23CS001">
+          </label>
+          <label>Course Code
+            <input type="text" id="filterCourse" placeholder="e.g., CST201">
+          </label>
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="applyFiltersBtn" class="btn-primary">Search Database</button>
+          <button type="button" id="resetFiltersBtn" class="btn-secondary">Reset</button>
+          <button type="button" id="exportExcelBtn" class="btn-excel">Export Excel</button>
+          <button type="button" id="exportPdfBtn" class="btn-pdf">Export PDF</button>
+        </div>
+      </div>
+
+      <p id="queryStatus" class="status-text"></p>
+
+      <!-- SUMMARY CARDS -->
+      <div class="summary-grid" id="summaryGrid">
+        <div class="stat-card"><span id="statRecords">0</span><small>Course Records</small></div>
+        <div class="stat-card"><span id="statStudents">0</span><small>Unique Students</small></div>
+        <div class="stat-card"><span id="statPass">0</span><small>Passed</small></div>
+        <div class="stat-card"><span id="statFail">0</span><small>Failed / Absent</small></div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>Register No</th>
+              <th>Dept</th>
+              <th>Batch</th>
+              <th>Exam</th>
+              <th>Course Code</th>
+              <th>Grade</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB 2: ADMIN UPLOAD -->
+    <div id="uploadTab" class="tab-pane">
+      <div class="card">
+        <h2>Upload KTU Result PDF(s) to Cloud Database</h2>
+        <p class="hint">Select one or more KTU result PDFs. The browser will extract Register Numbers, Courses, and Grades and store them in Supabase.</p>
+
+        <form id="uploadForm" class="upload-form">
+          <label>Exam Name / Title
+            <input type="text" id="examNameInput" placeholder="e.g., B.Tech S4 (R,S) Exam May 2026" required>
+          </label>
+          <div class="filter-grid">
+            <label>Semester
+              <select id="semesterInput">
+                <option value="S1">S1</option>
+                <option value="S2">S2</option>
+                <option value="S3">S3</option>
+                <option value="S4">S4</option>
+                <option value="S5">S5</option>
+                <option value="S6">S6</option>
+                <option value="S7">S7</option>
+                <option value="S8">S8</option>
+              </select>
+            </label>
+            <label>Scheme
+              <select id="schemeInput">
+                <option value="2019">2019 Scheme</option>
+                <option value="2024">2024 Scheme</option>
+              </select>
+            </label>
+          </div>
+          <label>Select PDF File(s)
+            <input type="file" id="pdfFilesInput" accept="application/pdf" multiple required>
+          </label>
+          <button type="submit" class="btn-primary">Parse &amp; Save to Supabase</button>
+        </form>
+
+        <p id="uploadStatus" class="status-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
