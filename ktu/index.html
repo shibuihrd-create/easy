@@ -3,119 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>KTU Grade & Performance Tracker — KTU SAMARTH</title>
+  <title>KTU Grade & Performance Tracker</title>
   <link rel="stylesheet" href="style.css">
   <script src="/libs/xlsx/dist/xlsx.full.min.js"></script>
   <script src="/libs/jspdf/dist/jspdf.umd.min.js"></script>
   <script src="/libs/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
-  <style>
-    /* Main KTU SAMARTH Portal Header */
-    .portal-header {
-      text-align: center;
-      margin-bottom: 24px;
-      padding: 24px 20px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-    }
-    .portal-header .main-title {
-      font-size: 2.3rem;
-      font-weight: 800;
-      letter-spacing: 3px;
-      margin: 0 0 10px;
-      color: #1e3a8a;
-    }
-    .portal-header .divider {
-      width: 140px;
-      height: 4px;
-      margin: 0 auto 12px;
-      border-radius: 2px;
-      background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
-    }
-    .portal-header .main-subtitle {
-      font-size: 1rem;
-      font-weight: 500;
-      color: #475569;
-      letter-spacing: 0.4px;
-      margin: 0;
-    }
-    .cap { font-weight: 800; font-size: 1.15rem; }
-    .c1 { color: #e11d48; } /* S */
-    .c2 { color: #ea580c; } /* A */
-    .c3 { color: #d97706; } /* M */
-    .c4 { color: #16a34a; } /* A */
-    .c5 { color: #0284c7; } /* R */
-    .c6 { color: #7c3aed; } /* T */
-    .c7 { color: #db2777; } /* H */
-
-    /* Page Sub-header Banner */
-    .module-header {
-      text-align: center;
-      margin-bottom: 18px;
-    }
-    .module-header h2.module-title {
-      display: inline-block;
-      margin: 0 0 6px;
-      padding: 8px 22px;
-      border-radius: 8px;
-      color: #fff;
-      font-size: 1.35rem;
-      background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-      box-shadow: 0 3px 10px rgba(124, 58, 237, 0.22);
-    }
-    .module-header p.module-desc {
-      margin: 6px 0 0;
-      color: #475569;
-      font-size: 0.95rem;
-      font-weight: 500;
-    }
-    .back-home-link {
-      display: inline-block;
-      margin-bottom: 12px;
-      color: #1e3a8a;
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 0.92rem;
-    }
-    .back-home-link:hover {
-      text-decoration: underline;
-    }
-    #pdfForm {
-      justify-content: center;
-      border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-  </style>
 </head>
 <body>
-  <a href="../" class="back-home-link">&larr; Back to KTU SAMARTH Home</a>
-
-  <!-- MAIN PORTAL HEADING -->
-  <div class="portal-header">
-    <h1 class="main-title">
-      KTU
-      <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
-    </h1>
-    <div class="divider"></div>
-    <p class="main-subtitle">
-      <span class="cap c1">S</span>tudent
-      <span class="cap c2">A</span>cademic
-      <span class="cap c3">M</span>onitoring
-      <span class="cap c4">A</span>nd
-      <span class="cap c5">R</span>esult
-      <span class="cap c6">T</span>racking
-      <span class="cap c7">H</span>ub
-    </p>
-  </div>
-
-  <!-- MODULE HEADING -->
-  <div class="module-header">
-    <h2 class="module-title">KTU Grade &amp; Performance Tracker</h2>
-    <p class="module-desc">Upload the PDF result document downloaded from KTU</p>
-  </div>
-
+  <h1>KTU Grade & Performance Tracker</h1>
+<h3>Upload the pdf ressult document downloaded from KTU </h3>
   <form id="pdfForm">
     <input type="file" id="pdf_file" accept="application/pdf" required>
     <button type="submit">Analyze PDF</button>
@@ -130,8 +26,8 @@
     </div>
 
     <div class="tab-nav">
-      <button type="button" class="tab-btn active" data-tab="overallTab">Overall &amp; Department Analysis</button>
-      <button type="button" class="tab-btn" data-tab="classTab">Class-Wise &amp; Faculty Analysis</button>
+      <button type="button" class="tab-btn active" data-tab="overallTab">Overall & Department Analysis</button>
+      <button type="button" class="tab-btn" data-tab="classTab">Class-Wise & Faculty Analysis</button>
     </div>
 
     <!-- SUB-TAB 1: OVERALL & DEPARTMENT ANALYSIS (NO CREDITS REQUIRED) -->
@@ -192,7 +88,7 @@
     <!-- SUB-TAB 2: CLASS-WISE & FACULTY-WISE ANALYSIS -->
     <div id="classTab" class="tab-pane" style="display: none;">
       <div class="class-setup-card">
-        <h3>Upload Class Student List(s) &amp; Faculty Allocation Sheet(s)</h3>
+        <h3>Upload Class Student List(s) & Faculty Allocation Sheet(s)</h3>
         <p class="hint-text">
           Upload your <strong>Student List</strong> (<code>Class Name</code>, <code>Faculty Advisor</code>, <code>Roll No | Uni Reg No | Name</code>) and your <strong>Faculty Allocation</strong> sheet (<code>Class Name</code>, <code>Course Code | Course Name | Faculty</code>).
         </p>
@@ -211,7 +107,7 @@
           </label>
           <button type="button" id="loadFacultyExcelBtn" class="btn-excel">Load Faculty Sheet</button>
           <button type="button" id="downloadClassFacultyTplBtn" class="btn-csv">Sample Faculty Sheet</button>
-          <button type="button" id="clearClassListBtn" class="btn-csv">Clear All Class &amp; Faculty Data</button>
+          <button type="button" id="clearClassListBtn" class="btn-csv">Clear All Class & Faculty Data</button>
         </div>
 
         <div id="activeClassTags" class="class-tags-list"></div>
@@ -222,9 +118,61 @@
           <span id="classRosterStatus" class="hint-text">No class student list uploaded yet.</span>
         </div>
         <div class="export-buttons">
-          <button type="button" id="exportClassExcelBtn" class="btn-excel">Export Class &amp; Faculty Excel</button>
-          <button type="button" id="exportClassPdfBtn" class="btn-pdf">Export Class &amp; Faculty PDF</button>
+          <button type="button" id="exportClassExcelBtn" class="btn-excel">Export Class & Faculty Excel</button>
+          <button type="button" id="exportClassPdfBtn" class="btn-pdf">Export Class & Faculty PDF</button>
         </div>
       </div>
 
-      <h2>1. Class-
+      <h2>1. Class-Wise Pass Percentage Summary</h2>
+      <table id="classSummaryTable">
+        <thead>
+          <tr>
+            <th>Class Name</th>
+            <th>Faculty Advisor</th>
+            <th>Students in List</th>
+            <th>Found in PDF</th>
+            <th>Appeared</th>
+            <th>Passed All</th>
+            <th>Pass % (Appeared)</th>
+            <th>Pass % (Class Total)</th>
+            <th>Avg SGPA</th>
+          </tr>
+        </thead>
+        <tbody id="classSummaryBody"></tbody>
+      </table>
+
+      <h2>2. Class-Wise Course Performance & Grade Distribution</h2>
+      <div id="classCourseContainer"></div>
+
+      <h2>3. Class-Wise Backlog Summary</h2>
+      <table id="classBacklogTable">
+        <thead>
+          <tr>
+            <th>Class Name</th>
+            <th>No Backlogs (0)</th>
+            <th>1 Backlog</th>
+            <th>2 Backlogs</th>
+            <th>3 Backlogs</th>
+            <th>More than 3 Backlogs</th>
+          </tr>
+        </thead>
+        <tbody id="classBacklogBody"></tbody>
+      </table>
+
+      <h2>4. Class-Wise Student SGPA Ranking</h2>
+      <div style="margin-bottom: 10px;">
+        <label style="cursor: pointer; user-select: none;">
+          <input type="checkbox" id="classSortByRoll">
+          <strong>Sort by Roll No</strong>
+        </label>
+      </div>
+      <div id="classStudentContainer"></div>
+
+      <h2>5. Class-Wise List of Failed Students</h2>
+      <div id="classFailedContainer"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
