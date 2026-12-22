@@ -1,0 +1,314 @@
+body {
+  font-family: Arial, sans-serif;
+  max-width: 1320px;
+  margin: 40px auto;
+  padding: 0 20px;
+  color: #1f2937;
+}
+
+form {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+button {
+  padding: 9px 16px;
+  background-color: #2563eb;
+  color: white;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+button:hover {
+  opacity: 0.9;
+}
+
+.exam-banner {
+  margin-top: 20px;
+  padding: 10px 14px;
+  background-color: #f3f4f6;
+  border-left: 4px solid #1e3a8a;
+  font-weight: bold;
+  font-size: 15px;
+}
+
+.tab-nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  border-bottom: 2px solid #d1d5db;
+}
+
+.tab-btn {
+  background-color: #e5e7eb;
+  color: #374151;
+  border-radius: 6px 6px 0 0;
+  padding: 10px 20px;
+  font-weight: bold;
+  font-size: 15px;
+}
+
+.tab-btn.active {
+  background-color: #1e3a8a;
+  color: #ffffff;
+}
+
+.class-setup-card {
+  margin-top: 18px;
+  padding: 16px 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #f9fafb;
+}
+
+.class-setup-card h3 {
+  margin: 0 0 6px;
+}
+
+.class-builder-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.class-tags-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.class-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #dbeafe;
+  color: #1e3a8a;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13.5px;
+}
+
+.remove-tag-btn {
+  background: #1e3a8a;
+  color: white;
+  padding: 2px 7px;
+  border-radius: 50%;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.hint-text {
+  font-size: 13px;
+  color: #4b5563;
+  margin: 4px 0 10px;
+}
+
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 15px 0 10px;
+  padding: 12px 16px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.filter-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+select {
+  padding: 6px 10px;
+  border: 1px solid #93c5fd;
+  border-radius: 4px;
+  font-size: 14px;
+  background-color: white;
+  margin-left: 6px;
+}
+
+.export-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.btn-csv {
+  background-color: #4b5563;
+}
+
+.btn-excel {
+  background-color: #15803d;
+}
+
+.btn-pdf {
+  background-color: #dc2626;
+}
+
+h2 {
+  margin-top: 28px;
+}
+
+.dept-course-group,
+.dept-student-group,
+.class-course-group,
+.class-student-group,
+.faculty-group {
+  margin-top: 20px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.dept-subheading {
+  margin: 0;
+  padding: 10px 14px;
+  background-color: #1e3a8a;
+  color: #ffffff;
+  font-size: 15px;
+}
+
+.dept-subheading-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background-color: #1e3a8a;
+  color: #ffffff;
+}
+
+.dept-subheading-bar h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.sort-sgpa-btn {
+  padding: 5px 12px;
+  font-size: 13px;
+  background-color: #ffffff;
+  color: #1e3a8a;
+  border: none;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.sort-sgpa-btn:hover {
+  background-color: #dbeafe;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+#deptTable,
+#classSummaryTable {
+  margin-top: 10px;
+}
+
+th, td {
+  border: 1px solid #d1d5db;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+#deptTable th:first-child,
+#deptTable td:first-child,
+#classSummaryTable th:first-child,
+#classSummaryTable td:first-child,
+#classSummaryTable th:nth-child(2),
+#classSummaryTable td:nth-child(2),
+.grouped-course-table th:nth-child(2),
+.grouped-course-table td:nth-child(2) {
+  text-align: left;
+}
+
+.grouped-course-table th:first-child,
+.grouped-course-table td:first-child,
+.student-sgpa-table th:first-child,
+.student-sgpa-table td:first-child {
+  white-space: nowrap;
+}
+
+.credit-input {
+  width: 52px;
+  padding: 4px;
+  text-align: center;
+  border: 1px solid #93c5fd;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.student-search-bar {
+  margin: 10px 0;
+}
+
+.student-search-bar input {
+  width: 100%;
+  max-width: 360px;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.grade-cell-fail {
+  color: #dc2626;
+  font-weight: bold;
+  background-color: #fef2f2;
+}
+
+.grade-cell-na {
+  color: #9ca3af;
+}
+
+.badge-pass {
+  background-color: #dcfce7;
+  color: #166534;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.badge-fail {
+  background-color: #fee2e2;
+  color: #991b1b;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+th {
+  background-color: #f3f4f6;
+}
+
+.total-row {
+  background-color: #f9fafb;
+}

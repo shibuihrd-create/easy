@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KTU Result Analyzer</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="/libs/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="/libs/jspdf/dist/jspdf.umd.min.js"></script>
+  <script src="/libs/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+  <h1>KTU Result Analyzer</h1>
+
+  <form id="pdfForm">
+    <input type="file" id="pdf_file" accept="application/pdf" required>
+    <button type="submit">Analyze PDF</button>
+  </form>
+
+  <p id="status"></p>
+
+  <div id="resultsSection" style="display: none;">
+    <div class="exam-banner">
+      <div id="collegeHeaderBanner" style="font-size: 17px; color: #1e3a8a; margin-bottom: 4px;"></div>
+      <div id="examHeaderBanner"></div>
+    </div>
+
+    <div class="tab-nav">
+      <button type="button" class="tab-btn active" data-tab="overallTab">Overall & Department Analysis</button>
+      <button type="button" class="tab-btn" data-tab="classTab">Class-Wise & Faculty Analysis</button>
+    </div>
+
+    <!-- SUB-TAB 1: OVERALL & DEPARTMENT ANALYSIS (NO CREDITS REQUIRED) -->
+    <div id="overallTab" class="tab-pane active">
+      <div class="filter-bar">
+        <div class="filter-controls">
+          <label for="schemeSelect"><strong>Scheme:</strong>
+            <select id="schemeSelect">
+              <option value="2019">2019 Scheme</option>
+              <option value="2024">2024 Scheme</option>
+            </select>
+          </label>
+
+          <label for="deptFilter"><strong>Department:</strong>
+            <select id="deptFilter">
+              <option value="ALL">All Departments</option>
+            </select>
+          </label>
+
+          <label>
+            <input type="checkbox" id="regularOnly">
+            <strong>Regular Only</strong> (<span id="batchLabel"></span>)
+          </label>
+        </div>
+
+        <div class="export-buttons">
+          <button type="button" id="exportCsvBtn" class="btn-csv">Export CSV</button>
+          <button type="button" id="exportExcelBtn" class="btn-excel">Export Excel</button>
+          <button type="button" id="exportPdfBtn" class="btn-pdf">Export PDF</button>
+        </div>
+      </div>
+
+      <h2>1. Department-Wise Pass Percentage</h2>
+      <table id="deptTable">
+        <thead>
+          <tr>
+            <th>Department</th>
+            <th>Registered</th>
+            <th>Appeared</th>
+            <th>Passed All</th>
+            <th>Pass % (Appeared)</th>
+            <th>Pass % (Registered)</th>
+          </tr>
+        </thead>
+        <tbody id="deptTableBody"></tbody>
+      </table>
+
+      <h2>2. Course-Wise Analysis</h2>
+      <div id="courseSectionsContainer"></div>
+
+      <h2>3. Student-Wise Report</h2>
+      <div class="student-search-bar">
+        <input type="text" id="studentSearch" placeholder="Search by Register No (e.g., KSD23CS001)...">
+      </div>
+      <div id="studentSectionsContainer"></div>
+    </div>
+
+    <!-- SUB-TAB 2: CLASS-WISE & FACULTY-WISE ANALYSIS -->
+    <div id="classTab" class="tab-pane" style="display: none;">
+      <div class="class-setup-card">
+        <h3>Upload Class Student List(s) & Faculty Allocation Sheet(s)</h3>
+        <p class="hint-text">
+          Upload your <strong>Student List</strong> (<code>Class Name</code>, <code>Faculty Advisor</code>, <code>Roll No | Uni Reg No | Name</code>) and your <strong>Faculty Allocation</strong> sheet (<code>Class Name</code>, <code>Course Code | Course Name | Faculty</code>).
+        </p>
+
+        <div class="class-builder-controls">
+          <label><strong>Student List(s):</strong>
+            <input type="file" id="classExcelInput" accept=".xlsx,.xls,.csv" multiple>
+          </label>
+          <button type="button" id="loadClassExcelBtn">Load Student List</button>
+          <button type="button" id="downloadClassStudentTplBtn" class="btn-csv">Sample Student List</button>
+        </div>
+
+        <div class="class-builder-controls" style="margin-top: 10px;">
+          <label><strong>Faculty Sheet(s):</strong>
+            <input type="file" id="facultyExcelInput" accept=".xlsx,.xls,.csv" multiple>
+          </label>
+          <button type="button" id="loadFacultyExcelBtn" class="btn-excel">Load Faculty Sheet</button>
+          <button type="button" id="downloadClassFacultyTplBtn" class="btn-csv">Sample Faculty Sheet</button>
+          <button type="button" id="clearClassListBtn" class="btn-csv">Clear All Class & Faculty Data</button>
+        </div>
+
+        <div id="activeClassTags" class="class-tags-list"></div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-controls">
+          <span id="classRosterStatus" class="hint-text">No class student list uploaded yet.</span>
+        </div>
+        <div class="export-buttons">
+          <button type="button" id="exportClassExcelBtn" class="btn-excel">Export Class & Faculty Excel</button>
+          <button type="button" id="exportClassPdfBtn" class="btn-pdf">Export Class & Faculty PDF</button>
+        </div>
+      </div>
+
+      <h2>1. Class-Wise Pass Percentage Summary</h2>
+      <table id="classSummaryTable">
+        <thead>
+          <tr>
+            <th>Class Name</th>
+            <th>Faculty Advisor</th>
+            <th>Students in List</th>
+            <th>Found in PDF</th>
+            <th>Appeared</th>
+            <th>Passed All</th>
+            <th>Pass % (Appeared)</th>
+            <th>Pass % (Class Total)</th>
+            <th>Avg SGPA</th>
+          </tr>
+        </thead>
+        <tbody id="classSummaryBody"></tbody>
+      </table>
+
+      <h2>2. Class-Wise Course Performance & Grade Distribution</h2>
+      <div id="classCourseContainer"></div>
+
+      <h2>3. Class-Wise Backlog Summary</h2>
+      <table id="classBacklogTable">
+        <thead>
+          <tr>
+            <th>Class Name</th>
+            <th>No Backlogs (0)</th>
+            <th>1 Backlog</th>
+            <th>2 Backlogs</th>
+            <th>3 Backlogs</th>
+            <th>More than 3 Backlogs</th>
+          </tr>
+        </thead>
+        <tbody id="classBacklogBody"></tbody>
+      </table>
+
+      <h2>4. Class-Wise Student SGPA Ranking</h2>
+      <div style="margin-bottom: 10px;">
+        <label style="cursor: pointer; user-select: none;">
+          <input type="checkbox" id="classSortByRoll">
+          <strong>Sort by Roll No</strong>
+        </label>
+      </div>
+      <div id="classStudentContainer"></div>
+
+      <h2>5. Class-Wise List of Failed Students</h2>
+      <div id="classFailedContainer"></div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
