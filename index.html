@@ -8,7 +8,7 @@
     * { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', Arial, sans-serif;
-      max-width: 620px;
+      max-width: 660px;
       margin: 70px auto;
       text-align: center;
       padding: 0 20px;
@@ -22,27 +22,37 @@
       font-size: 2.6rem;
       font-weight: 800;
       letter-spacing: 3px;
-      margin: 0 0 10px;
-      background: linear-gradient(135deg, #1e3a8a, #2563eb);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
+      margin: 0 0 12px;
+      color: #1e3a8a;
     }
     .divider {
-      width: 64px;
+      width: 120px;
       height: 4px;
-      margin: 0 auto 14px;
+      margin: 0 auto 16px;
       border-radius: 2px;
-      background: linear-gradient(90deg, #1e3a8a, #3b82f6);
+      background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
     }
     h3 {
-      font-size: 1rem;
+      font-size: 1.05rem;
       font-weight: 500;
       color: #475569;
-      letter-spacing: 0.6px;
-      line-height: 1.5;
+      letter-spacing: 0.4px;
+      line-height: 1.6;
       margin: 0;
     }
+    .cap {
+      font-weight: 800;
+      font-size: 1.18rem;
+    }
+    /* Matching color palette for S-A-M-A-R-T-H */
+    .c1 { color: #e11d48; } /* S - Crimson Rose */
+    .c2 { color: #ea580c; } /* A - Sunset Orange */
+    .c3 { color: #d97706; } /* M - Amber Gold */
+    .c4 { color: #16a34a; } /* A - Emerald Green */
+    .c5 { color: #0284c7; } /* R - Ocean Blue */
+    .c6 { color: #7c3aed; } /* T - Royal Violet */
+    .c7 { color: #db2777; } /* H - Vivid Magenta */
+
     a {
       display: block;
       margin: 16px 0;
@@ -65,9 +75,20 @@
 </head>
 <body>
   <div class="portal-header">
-    <h1>KTU SAMARTH</h1>
+    <h1>
+      KTU 
+      <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
+    </h1>
     <div class="divider"></div>
-    <h3>Student Academic Monitoring And Result Tracking Hub</h3>
+    <h3>
+      <span class="cap c1">S</span>tudent 
+      <span class="cap c2">A</span>cademic 
+      <span class="cap c3">M</span>onitoring 
+      <span class="cap c4">A</span>nd 
+      <span class="cap c5">R</span>esult 
+      <span class="cap c6">T</span>racking 
+      <span class="cap c7">H</span>ub
+    </h3>
   </div>
   <a href="./exam/">1. Exam Seating Allocation</a>
   <a href="./ktu/">2. KTU Result Analyzer</a>
