@@ -92,28 +92,6 @@ body {
 .c6 { color: #7c3aed; }
 .c7 { color: #db2777; }
 
-.nav-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  color: var(--primary);
-  font-weight: 600;
-  font-size: 0.9rem;
-  text-decoration: none;
-  transition: all 0.18s ease;
-}
-
-.nav-pill:hover {
-  background: var(--primary);
-  color: #fff;
-  border-color: var(--primary);
-  transform: translateY(-1px);
-}
-
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -202,13 +180,6 @@ button, .btn {
 .btn-secondary { background: #e2e8f0; color: #1e293b; }
 .btn-excel { background: #15803d; color: #fff; }
 .btn-pdf { background: #b91c1c; color: #fff; }
-
-.upload-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 580px;
-}
 
 .summary-grid {
   display: grid;
