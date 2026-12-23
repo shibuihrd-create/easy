@@ -4,6 +4,13 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 let allRecords = [];
 let currentRows = [];
 
+function setStatus(id, msg, isError = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = isError ? '#b91c1c' : '#1e3a8a';
+}
+
 async function parseKtuPdf(file) {
   const buffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
@@ -13,17 +20,23 @@ async function parseKtuPdf(file) {
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
+    // Preserve word separation without breaking parenthetical grades
     const pageText = content.items.map(item => item.str).join(' ');
     if (i === 1) page1Text = pageText;
     fullText += ' ' + pageText;
   }
 
+  // Normalize whitespace & fix split parentheses like "( A + )" -> "(A+)"
   const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
-  const cleanAll = fullText.replace(/\s+/g, ' ').trim();
+  const cleanAll = fullText
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(') .replace(/\s+\)/g, ')')
+    .replace(/([A-Z])\s*\+/g, '$1+')
+    .trim();
 
-  // 1. Auto-detect Exam Name from page 1
+  // 1. Auto-detect Exam Name
   const examMatch = cleanP1.match(
-    /(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8]\s*\([^)]+\)\s*Exam\s+[A-Za-z]+\s+\d{4}(?:\s*\([^)]+\))*/i
+    /(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8][^.]*?\d{4}(?:\s*\([^)]+\))*/i
   );
   const examName = examMatch
     ? examMatch[0].trim()
@@ -41,10 +54,11 @@ async function parseKtuPdf(file) {
     }
   }
 
-  // 3. Regular (KSD...) & Lateral Entry (LKSD...) register numbers & grades
+  // 3. Regular (KSD...) & Lateral Entry (LKSD...) register numbers
+  // Also handles college codes of 3 letters like KSD, TVE, CET, etc.
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
   const courseGradeRegex =
-    /([A-Z]{2,4}\d{3})\s*\(\s*(S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|Pass)\s*\)/gi;
+    /\b([A-Z]{2,4}\d{3})\s*\(\s*(S\vert{}A\+\vert{}A\vert{}B\+\vert{}B\vert{}C\+\vert{}C\vert{}D\vert{}P\vert{}F\vert{}FE\vert{}I\vert{}Absent\vert{}AB\vert{}Withheld\vert{}Pass)\s*\)/gi;
 
   const records = [];
   const matches = [...cleanAll.matchAll(regRegex)];
@@ -88,33 +102,31 @@ async function parseKtuPdf(file) {
     }
   }
 
-  return { examName, records };
+  return { examName, records, sampleText: cleanAll.slice(0, 220) };
 }
 
 function populateDropdowns() {
-  const exams = [...new Set(allRecords.map(r => r.exam))].sort();
-  const depts = [...new Set(allRecords.map(r => r.department))].sort();
-  const batches = [...new Set(allRecords.map(r => r.batch))].sort();
-
   const fill = (id, label, items) => {
     const sel = document.getElementById(id);
+    if (!sel) return;
     sel.innerHTML = `<option value="">${label}</option>`;
     items.forEach(item => sel.add(new Option(item, item)));
   };
 
-  fill('filterExam', 'All Exams', exams);
-  fill('filterDept', 'All Departments', depts);
-  fill('filterBatch', 'All Batches', batches);
+  fill('filterExam', 'All Exams', [...new Set(allRecords.map(r => r.exam))].sort());
+  fill('filterDept', 'All Departments', [...new Set(allRecords.map(r => r.department))].sort());
+  fill('filterBatch', 'All Batches', [...new Set(allRecords.map(r => r.batch))].sort());
 }
 
 function applyFilters() {
-  const exam = document.getElementById('filterExam').value;
-  const dept = document.getElementById('filterDept').value;
-  const batch = document.getElementById('filterBatch').value;
-  const entry = document.getElementById('filterEntry').value;
-  const status = document.getElementById('filterStatus').value;
-  const regNo = document.getElementById('filterRegNo').value.trim().toUpperCase();
-  const course = document.getElementById('filterCourse').value.trim().toUpperCase();
+  const val = id => (document.getElementById(id)?.value || '');
+  const exam = val('filterExam');
+  const dept = val('filterDept');
+  const batch = val('filterBatch');
+  const entry = val('filterEntry');
+  const status = val('filterStatus');
+  const regNo = val('filterRegNo').trim().toUpperCase();
+  const course = val('filterCourse').trim().toUpperCase();
 
   currentRows = allRecords.filter(r => {
     if (exam && r.exam !== exam) return false;
@@ -128,12 +140,12 @@ function applyFilters() {
   });
 
   renderTable(currentRows);
-  document.getElementById('queryStatus').textContent =
-    allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : '';
+  setStatus('queryStatus', allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : '');
 }
 
 function renderTable(rows) {
   const tbody = document.getElementById('resultsTableBody');
+  if (!tbody) return;
   tbody.innerHTML = '';
 
   const uniqueStudents = new Set();
@@ -144,6 +156,7 @@ function renderTable(rows) {
     tbody.innerHTML =
       `<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">No records loaded or matching filters.</td></tr>`;
   } else {
+    const frag = document.createDocumentFragment();
     rows.forEach(r => {
       uniqueStudents.add(r.reg_no);
       if (r.status === 'PASS') passCount++;
@@ -166,8 +179,9 @@ function renderTable(rows) {
         <td>${r.grade}</td>
         <td class="${badgeClass}">${r.status}</td>
       `;
-      tbody.appendChild(tr);
+      frag.appendChild(tr);
     });
+    tbody.appendChild(frag);
   }
 
   document.getElementById('statRecords').textContent = rows.length;
@@ -176,78 +190,87 @@ function renderTable(rows) {
   document.getElementById('statFail').textContent = otherCount;
 }
 
-document.getElementById('parseBtn').addEventListener('click', async () => {
-  const files = document.getElementById('pdfFilesInput').files;
-  const statusEl = document.getElementById('uploadStatus');
+async function processSelectedPdfs() {
+  const input = document.getElementById('pdfFilesInput');
+  const files = input?.files;
 
-  if (!files.length) {
-    statusEl.textContent = 'Please select one or more KTU result PDF files first.';
+  if (!files || !files.length) {
+    setStatus('uploadStatus', 'Please select one or more KTU result PDF files first.', true);
     return;
   }
 
-  statusEl.textContent = 'Reading PDF(s)... please wait.';
+  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
+
   try {
     allRecords = [];
     const examNames = [];
+    let lastSample = '';
 
     for (const file of files) {
       const parsed = await parseKtuPdf(file);
       allRecords.push(...parsed.records);
+      lastSample = parsed.sampleText;
       if (parsed.records.length) examNames.push(parsed.examName);
     }
 
     if (!allRecords.length) {
-      statusEl.textContent = 'No KTU register numbers or grades found in the selected PDF(s).';
+      setStatus(
+        'uploadStatus',
+        `No KTU register numbers/grades matched. Sample PDF text read: "${lastSample}"`,
+        true
+      );
       populateDropdowns();
       applyFilters();
       return;
     }
 
-    statusEl.textContent = `Loaded ${allRecords.length} course records from: ${examNames.join(', ')}`;
+    setStatus('uploadStatus', `Loaded ${allRecords.length} course records from: ${examNames.join(', ')}`);
     populateDropdowns();
     applyFilters();
   } catch (err) {
     console.error(err);
-    statusEl.textContent = `Error reading PDF: ${err.message}`;
+    setStatus('uploadStatus', `Error reading PDF: ${err.message}`, true);
   }
-});
+}
 
-document.getElementById('clearDataBtn').addEventListener('click', () => {
-  document.getElementById('pdfFilesInput').value = '';
-  document.getElementById('uploadStatus').textContent = '';
-  allRecords = [];
-  populateDropdowns();
-  applyFilters();
-});
+document.addEventListener('DOMContentLoaded', () => {
+  // Auto-parse immediately when files are chosen OR when clicking Generate Report
+  document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
+  document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
 
-document.getElementById('applyFiltersBtn').addEventListener('click', applyFilters);
-document.getElementById('resetFiltersBtn').addEventListener('click', () => {
-  ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
-    .forEach(id => document.getElementById(id).value = '');
-  applyFilters();
-});
-
-document.getElementById('exportExcelBtn').addEventListener('click', () => {
-  if (!currentRows.length) return alert('No records to export.');
-  const ws = XLSX.utils.json_to_sheet(currentRows);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'KTU Results');
-  XLSX.writeFile(wb, 'KTU_SAMARTH_Results.xlsx');
-});
-
-document.getElementById('exportPdfBtn').addEventListener('click', () => {
-  if (!currentRows.length) return alert('No records to export.');
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF('landscape');
-  doc.text('KTU SAMARTH — Filtered Result Report', 14, 15);
-  doc.autoTable({
-    startY: 22,
-    head: [['Register No', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status']],
-    body: currentRows.map(r => [
-      r.reg_no, r.entry_type, r.department, r.batch, r.exam, r.course_code, r.course_name, r.grade, r.status
-    ])
+  document.getElementById('clearDataBtn')?.addEventListener('click', () => {
+    document.getElementById('pdfFilesInput').value = '';
+    setStatus('uploadStatus', '');
+    allRecords = [];
+    populateDropdowns();
+    applyFilters();
   });
-  doc.save('KTU_SAMARTH_Results.pdf');
-});
 
-renderTable([]);
+  document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
+  document.getElementById('resetFiltersBtn')?.addEventListener('click', () => {
+    ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
+      .forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    applyFilters();
+  });
+
+  document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
+    if (!currentRows.length) return alert('No records to export.');
+    const ws = XLSX.utils.json_to_sheet(currentRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'KTU Results');
+    XLSX.writeFile(wb, 'KTU_SAMARTH_Results.xlsx');
+  });
+
+  document.getElementById('exportPdfBtn')?.addEventListener('click', () => {
+    if (!currentRows.length) return alert('No records to export.');
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('landscape');
+    doc.text('KTU SAMARTH — Filtered Result Report', 14, 15);
+    doc.autoTable({
+      startY: 22,
+      head: [['Register No', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status']],
+      body: currentRows.map(r => [
+        r.reg
