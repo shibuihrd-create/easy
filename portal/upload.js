@@ -1,8 +1,4 @@
-// Replace with your Supabase Project URL and Publishable/anon key
-const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
-
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
@@ -23,7 +19,7 @@ async function parseKtuPdf(file) {
   const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
   const cleanAll = fullText.replace(/\s+/g, ' ').trim();
 
-  // 1. Exam Name
+  // 1. Auto-detect Exam Name
   const examMatch = cleanP1.match(
     /(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8]\s*\([^)]+\)\s*Exam\s+[A-Za-z]+\s+\d{4}(?:\s*\([^)]+\))*/i
   );
@@ -38,7 +34,9 @@ async function parseKtuPdf(file) {
   const schemeMatch = cleanP1.match(/\((\d{4})\s*Scheme\)/i);
   const scheme = schemeMatch ? schemeMatch[1] : '2019';
 
-  const centreMatch = cleanP1.match(/Exam Centre:\s*(.+?)(?=\s+(?:B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8])/i);
+  const centreMatch = cleanP1.match(
+    /Exam Centre:\s*(.+?)(?=\s+(?:B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8])/i
+  );
   const examCentre = centreMatch ? centreMatch[1].trim() : null;
 
   const genMatch = cleanP1.match(/Generated on\s+([\d/]+\s+[\d:]+\s*(?:AM|PM)?)/i);
@@ -46,7 +44,8 @@ async function parseKtuPdf(file) {
 
   // 3. Course Code -> Course Name mapping
   const courseMap = {};
-  const courseTableRegex = /\b([A-Z]{2,4}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:[A-Z]{2,4}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
+  const courseTableRegex =
+    /\b([A-Z]{2,4}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:[A-Z]{2,4}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
   for (const cm of cleanAll.matchAll(courseTableRegex)) {
     const code = cm[1].toUpperCase();
     const name = cm[2].replace(/\s+/g, ' ').trim();
@@ -57,7 +56,8 @@ async function parseKtuPdf(file) {
 
   // 4. Regular (KSD...) & Lateral Entry (LKSD...) register numbers & grades
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
-  const courseGradeRegex = /([A-Z]{2,4}\d{3})\s*\(\s*(S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|Pass)\s*\)/gi;
+  const courseGradeRegex =
+    /([A-Z]{2,4}\d{3})\s*\(\s*(S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|Pass)\s*\)/gi;
 
   const records = [];
   const matches = [...cleanAll.matchAll(regRegex)];
@@ -160,7 +160,7 @@ document.getElementById('uploadForm').addEventListener('submit', async (e) => {
 
     statusEl.textContent = `Success! Saved ${totalSaved} course records for: ${savedExams.join(', ')}`;
   } catch (err) {
-    console.error(err);
+    console.error('Upload error:', err);
     statusEl.textContent = `Error: ${err.message}`;
   }
 });
