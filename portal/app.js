@@ -1,18 +1,13 @@
-// Replace with your Supabase Project URL and Publishable/anon key
-const SUPABASE_URL = 'https://sidfokqnpzcwhocacsze.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_abtLcn4IJT23wP6Kr5tNFA_d4LV2vgW';
-
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const db = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
 
 let currentRows = [];
 let examNameMap = {};
 
-// Load filter dropdown options from Supabase
+// Load filter dropdowns from Supabase
 async function loadFilters() {
   const statusEl = document.getElementById('queryStatus');
 
   try {
-    // 1. Load Exams and build ID -> Name lookup map
     const { data: exams, error: examErr } = await db
       .from('exams')
       .select('id, exam_name')
@@ -31,7 +26,6 @@ async function loadFilters() {
       });
     }
 
-    // 2. Load distinct Departments and Batches from results
     const { data: meta, error: metaErr } = await db
       .from('results')
       .select('department, batch')
@@ -57,7 +51,7 @@ async function loadFilters() {
   }
 }
 
-// Fetch & filter stored results from Supabase
+// Fetch & filter stored results using safe SELECT *
 async function fetchResults() {
   const statusEl = document.getElementById('queryStatus');
   statusEl.textContent = 'Loading results...';
@@ -116,7 +110,6 @@ async function fetchResults() {
   }
 }
 
-// Render rows into the table and update summary KPI cards
 function renderTable(rows) {
   const tbody = document.getElementById('resultsTableBody');
   tbody.innerHTML = '';
@@ -162,7 +155,6 @@ function renderTable(rows) {
   document.getElementById('statFail').textContent = otherCount;
 }
 
-// Export Excel
 document.getElementById('exportExcelBtn').addEventListener('click', () => {
   if (!currentRows.length) return alert('No records to export.');
   const ws = XLSX.utils.json_to_sheet(currentRows);
@@ -171,7 +163,6 @@ document.getElementById('exportExcelBtn').addEventListener('click', () => {
   XLSX.writeFile(wb, 'KTU_SAMARTH_Results.xlsx');
 });
 
-// Export PDF
 document.getElementById('exportPdfBtn').addEventListener('click', () => {
   if (!currentRows.length) return alert('No records to export.');
   const { jsPDF } = window.jspdf;
@@ -187,7 +178,6 @@ document.getElementById('exportPdfBtn').addEventListener('click', () => {
   doc.save('KTU_SAMARTH_Results.pdf');
 });
 
-// Button listeners
 document.getElementById('applyFiltersBtn').addEventListener('click', fetchResults);
 document.getElementById('resetFiltersBtn').addEventListener('click', () => {
   ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
@@ -198,7 +188,6 @@ document.getElementById('resetFiltersBtn').addEventListener('click', () => {
   fetchResults();
 });
 
-// Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
   loadFilters().then(fetchResults);
 });
