@@ -29,7 +29,8 @@ async function parseKtuPdf(file) {
   const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
   const cleanAll = fullText
     .replace(/\s+/g, ' ')
-    .replace(/\(\s+/g, '(') .replace(/\s+\)/g, ')')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
     .replace(/([A-Z])\s*\+/g, '$1+')
     .trim();
 
@@ -56,7 +57,7 @@ async function parseKtuPdf(file) {
   // 3. Regular & Lateral Entry register numbers & grades
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
   const courseGradeRegex =
-    /\b([A-Z]{2,4}\d{3})\s*\(\s*(S\vert{}A\+\vert{}A\vert{}B\+\vert{}B\vert{}C\+\vert{}C\vert{}D\vert{}P\vert{}F\vert{}FE\vert{}I\vert{}Absent\vert{}AB\vert{}Withheld\vert{}Pass)\s*\)/gi;
+    /\b([A-Z]{2,4}\d{3})\s*\(\s*(S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|Pass)\s*\)/gi;
 
   const records = [];
   const matches = [...cleanAll.matchAll(regRegex)];
