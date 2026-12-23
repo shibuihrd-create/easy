@@ -10,47 +10,62 @@
 </head>
 <body>
   <div class="container">
-    <div class="portal-header">
-      <h1>
-        KTU
-        <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
-      </h1>
-      <div class="divider"></div>
-      <h3>
-        <span class="cap c1">S</span>tudent
-        <span class="cap c2">A</span>cademic
-        <span class="cap c3">M</span>onitoring
-        <span class="cap c4">A</span>nd
-        <span class="cap c5">R</span>esult
-        <span class="cap c6">T</span>racking
-        <span class="cap c7">H</span>ub
-      </h3>
-    </div>
-
-    <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <h2 style="margin:0;">Upload KTU Result PDF(s)</h2>
-        <a href="index.html" class="btn-secondary" style="text-decoration:none;">&larr; Back to Reports</a>
+    <header class="portal-header">
+      <div class="top-accent-bar" aria-hidden="true"></div>
+      <div class="header-content">
+        <div class="brand-block">
+          <h1 class="brand-title">
+            KTU
+            <span class="samarth-word">
+              <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
+            </span>
+          </h1>
+          <div class="divider" aria-hidden="true"></div>
+          <p class="brand-subtitle">
+            <span class="cap c1">S</span>tudent
+            <span class="cap c2">A</span>cademic
+            <span class="cap c3">M</span>onitoring
+            <span class="cap c4">A</span>nd
+            <span class="cap c5">R</span>esult
+            <span class="cap c6">T</span>racking
+            <span class="cap c7">H</span>ub
+          </p>
+        </div>
+        <nav class="header-nav" aria-label="Portal Navigation">
+          <a href="index.html" class="nav-pill">&larr; Back to Reports</a>
+        </nav>
       </div>
+    </header>
 
-      <p class="hint">
-        Exam Name, Semester, Scheme, Exam Centre, Generated Date, Course Names, and all Regular/Lateral Entry student grades are extracted automatically from each PDF and saved to Supabase.
-      </p>
+    <main>
+      <section class="card">
+        <div class="card-header">
+          <h2 class="card-title">Upload KTU Result PDF(s)</h2>
+          <span class="card-hint">Metadata, course names, and Regular/Lateral Entry grades are extracted automatically</span>
+        </div>
 
-      <form id="uploadForm" class="upload-form">
-        <label>Exam Name / Title (auto-detected from PDF if left blank)
-          <input type="text" id="examNameInput" placeholder="Leave blank to read automatically from PDF">
-        </label>
-        <label>Select PDF File(s)
-          <input type="file" id="pdfFilesInput" accept="application/pdf" multiple required>
-        </label>
-        <button type="submit" class="btn-primary">Parse &amp; Save to Supabase</button>
-      </form>
+        <form id="uploadForm" class="upload-form">
+          <label for="examNameInput">Exam Name / Title (Optional Override)
+            <input type="text" id="examNameInput" placeholder="Leave blank to read automatically from PDF">
+          </label>
+          <label for="pdfFilesInput">Select PDF File(s)
+            <input type="file" id="pdfFilesInput" accept="application/pdf" multiple required>
+          </label>
+          <div>
+            <button type="submit" class="btn btn-primary">Parse &amp; Save to Supabase</button>
+          </div>
+        </form>
 
-      <p id="uploadStatus" class="status-text"></p>
-    </div>
+        <p id="uploadStatus" class="status-text" style="margin-top:16px;" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <footer class="portal-footer">
+      <p>KTU SAMARTH &middot; Admin Upload Console</p>
+    </footer>
   </div>
 
+  <script src="config.js"></script>
   <script src="upload.js"></script>
 </body>
 </html>
