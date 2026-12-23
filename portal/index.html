@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="KTU SAMARTH — Student Academic Monitoring And Result Tracking Hub">
   <title>KTU SAMARTH — Instant Result Reports</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
@@ -40,76 +40,6 @@
     <main>
       <!-- STEP 1: LOAD PDF(s) -->
       <section class="card" aria-label="Load KTU Result PDFs">
-        <div class="card-header">
-          <h2 class="card-title">1. Load KTU Result PDF(s)</h2>
-          <span class="card-hint">Processed instantly in your browser &middot; Nothing is uploaded or stored</span>
-        </div>
-
-        <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
-          <label for="pdfFilesInput" style="flex:1; min-width:260px;">Select one or more KTU Result PDF files
-            <input type="file" id="pdfFilesInput" accept="application/pdf" multiple>
-          </label>
-          <div class="action-group" style="align-self:flex-end;">
-            <button type="button" id="parseBtn" class="btn btn-primary">Generate Report</button>
-            <button type="button" id="clearDataBtn" class="btn btn-secondary">Clear</button>
-          </div>
-        </div>
-        <p id="uploadStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
-      </section>
-
-      <!-- STEP 2: FILTER & EXPORT -->
-      <section class="card filter-card" aria-label="Filter Results">
-        <div class="card-header">
-          <h2 class="card-title">2. Filter &amp; Export Report</h2>
-          <span class="card-hint">Filter across all loaded PDFs and download Excel or PDF</span>
-        </div>
-
-        <div class="filter-grid">
-          <label for="filterExam">Exam
-            <select id="filterExam"><option value="">All Exams</option></select>
-          </label>
-          <label for="filterDept">Department
-            <select id="filterDept"><option value="">All Departments</option></select>
-          </label>
-          <label for="filterBatch">Batch
-            <select id="filterBatch"><option value="">All Batches</option></select>
-          </label>
-          <label for="filterEntry">Entry Type
-            <select id="filterEntry">
-              <option value="">All</option>
-              <option value="REGULAR">Regular</option>
-              <option value="LATERAL">Lateral Entry</option>
-            </select>
-          </label>
-          <label for="filterStatus">Status
-            <select id="filterStatus">
-              <option value="">All</option>
-              <option value="PASS">PASS</option>
-              <option value="FAIL">FAIL</option>
-              <option value="ABSENT">ABSENT</option>
-              <option value="WITHHELD">WITHHELD</option>
-            </select>
-          </label>
-          <label for="filterRegNo">Register No
-            <input type="text" id="filterRegNo" placeholder="e.g., KSD23CS001">
-          </label>
-          <label for="filterCourse">Course Code
-            <input type="text" id="filterCourse" placeholder="e.g., CST302">
-          </label>
-        </div>
-
-        <div class="action-row">
-          <div class="action-group">
-            <button type="button" id="applyFiltersBtn" class="btn btn-primary">Apply Filters</button>
-            <button type="button" id="resetFiltersBtn" class="btn btn-secondary">Reset Filters</button>
-          </div>
-          <div class="action-group">
-            <button type="button" id="exportExcelBtn" class="btn btn-excel">Export Excel</button>
-            <button type="button" id="exportPdfBtn" class="btn btn-pdf">Export PDF</button>
-          </div>
-        </div>
-      </section>
-
       <!-- SUMMARY KPI CARDS -->
       <section class="summary-grid" id="summaryGrid" aria-label="Result Summary">
         <div class="stat-card stat-blue">
