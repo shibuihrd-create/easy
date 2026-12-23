@@ -13,7 +13,6 @@
 </head>
 <body>
   <div class="container">
-    <!-- PORTAL HEADER -->
     <header class="portal-header">
       <div class="top-accent-bar" aria-hidden="true"></div>
       <div class="header-content">
@@ -42,7 +41,6 @@
     </header>
 
     <main>
-      <!-- FILTER PANEL -->
       <section class="card filter-card" aria-label="Filter Results">
         <div class="card-header">
           <h2 class="card-title">Search &amp; Filter Results</h2>
@@ -95,7 +93,6 @@
         </div>
       </section>
 
-      <!-- SUMMARY KPI CARDS -->
       <section class="summary-grid" id="summaryGrid" aria-label="Result Summary">
         <div class="stat-card stat-blue">
           <span class="stat-value" id="statRecords">0</span>
@@ -110,3 +107,41 @@
           <small class="stat-label">Passed</small>
         </div>
         <div class="stat-card stat-red">
+          <span class="stat-value" id="statFail">0</span>
+          <small class="stat-label">Failed / AB / WH</small>
+        </div>
+      </section>
+
+      <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
+
+      <section class="table-card" aria-label="Filtered Results Table">
+        <div class="table-wrap">
+          <table id="resultsTable">
+            <thead>
+              <tr>
+                <th>Register No</th>
+                <th>Type</th>
+                <th>Dept</th>
+                <th>Batch</th>
+                <th>Exam</th>
+                <th>Course Code</th>
+                <th>Course Name</th>
+                <th>Grade</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="portal-footer">
+      <p>KTU SAMARTH &middot; Academic Result Tracking Portal</p>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
