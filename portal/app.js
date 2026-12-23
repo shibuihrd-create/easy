@@ -20,7 +20,6 @@ async function parseKtuPdf(file) {
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
-    // Preserve word separation without breaking parenthetical grades
     const pageText = content.items.map(item => item.str).join(' ');
     if (i === 1) page1Text = pageText;
     fullText += ' ' + pageText;
@@ -54,8 +53,7 @@ async function parseKtuPdf(file) {
     }
   }
 
-  // 3. Regular (KSD...) & Lateral Entry (LKSD...) register numbers
-  // Also handles college codes of 3 letters like KSD, TVE, CET, etc.
+  // 3. Regular & Lateral Entry register numbers & grades
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
   const courseGradeRegex =
     /\b([A-Z]{2,4}\d{3})\s*\(\s*(S\vert{}A\+\vert{}A\vert{}B\+\vert{}B\vert{}C\+\vert{}C\vert{}D\vert{}P\vert{}F\vert{}FE\vert{}I\vert{}Absent\vert{}AB\vert{}Withheld\vert{}Pass)\s*\)/gi;
@@ -273,4 +271,11 @@ document.addEventListener('DOMContentLoaded', () => {
       startY: 22,
       head: [['Register No', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status']],
       body: currentRows.map(r => [
-        r.reg
+        r.reg_no, r.entry_type, r.department, r.batch, r.exam, r.course_code, r.course_name, r.grade, r.status
+      ])
+    });
+    doc.save('KTU_SAMARTH_Results.pdf');
+  });
+
+  renderTable([]);
+});
