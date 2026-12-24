@@ -1,168 +1,262 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="KTU SAMARTH — Student Academic Monitoring And Result Tracking Hub">
-  <title>KTU SAMARTH — Instant Result Reports</title>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KTU SAMARTH — Multiple Exams Analysis</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      padding: 36px 20px;
+      background-color: #f8fafc;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 26px 32px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      color: #1e3a8a;
+    }
+    .back-link {
+      text-decoration: none;
+      color: #1e3a8a;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .back-link:hover {
+      text-decoration: underline;
+    }
+
+    .content {
+      padding: 28px 32px 34px;
+    }
+
+    .upload-card {
+      background-color: #f8fafc;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 28px 24px;
+      text-align: center;
+    }
+    .upload-card p {
+      margin: 0 0 18px;
+      color: #475569;
+      font-size: 0.95rem;
+    }
+
+    .upload-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .upload-btn {
+      display: inline-block;
+      padding: 12px 22px;
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.15s ease;
+    }
+    .upload-btn:hover {
+      background-color: #1e40af;
+      transform: translateY(-1px);
+    }
+
+    .upload-btn.secondary {
+      background-color: #ffffff;
+      color: #1e3a8a;
+      border: 1px solid #1e3a8a;
+    }
+    .upload-btn.secondary:hover {
+      background-color: #eff6ff;
+    }
+
+    .upload-status {
+      margin: 18px 0 0;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #1e3a8a;
+    }
+
+    .file-list {
+      margin-top: 22px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+    }
+    .file-list-header {
+      background-color: #f1f5f9;
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #334155;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .file-list ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .file-list li {
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      color: #334155;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .file-list li:last-child {
+      border-bottom: none;
+    }
+    .file-size {
+      color: #64748b;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+  </style>
 </head>
 <body>
   <div class="container">
-    <div class="top-nav">
-  <a href="../" class="back-btn">&larr; Back to Home</a>
-</div>
-    <header class="portal-header">
-      <div class="top-accent-bar" aria-hidden="true"></div>
-      <div class="header-content">
-        <div class="brand-block">
-          <h1 class="brand-title">
-            KTU
-            <span class="samarth-word">
-              <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
-            </span>
-          </h1>
-          <div class="divider" aria-hidden="true"></div>
-          <p class="brand-subtitle">
-            <span class="cap c1">S</span>tudent
-            <span class="cap c2">A</span>cademic
-            <span class="cap c3">M</span>onitoring
-            <span class="cap c4">A</span>nd
-            <span class="cap c5">R</span>esult
-            <span class="cap c6">T</span>racking
-            <span class="cap c7">H</span>ub
-          </p>
+    <div class="header">
+      <h1>Multiple Exams Result Analysis</h1>
+      <a href="../" class="back-link">&larr; Back to Portal</a>
+    </div>
+
+    <div class="content">
+      <div class="upload-card">
+        <p>Select a folder containing KTU result PDFs (subfolders are scanned automatically) or choose individual PDF files.</p>
+
+        <div class="upload-actions">
+          <label for="folderInput" class="upload-btn">
+            Select Folder with Result PDFs
+          </label>
+          <input
+            type="file"
+            id="folderInput"
+            webkitdirectory
+            directory
+            multiple
+            style="display: none;"
+          />
+
+          <label for="fileInput" class="upload-btn secondary">
+            Select Individual PDFs
+          </label>
+          <input
+            type="file"
+            id="fileInput"
+            accept=".pdf,application/pdf"
+            multiple
+            style="display: none;"
+          />
         </div>
+
+        <p id="uploadStatus" class="upload-status">No folder or files selected.</p>
       </div>
-    </header>
 
-    <main>
-      <!-- STEP 1: LOAD PDF(s) -->
-      <section class="card" aria-label="Load KTU Result PDFs">
-        <div class="card-header">
-          <h2 class="card-title">1. Load KTU Result PDF(s)</h2>
-          <span class="card-hint">Processed instantly in your browser &middot; Nothing is uploaded or stored</span>
-        </div>
-
-        <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
-          <label for="pdfFilesInput" style="flex:1; min-width:260px;">Select one or more KTU Result PDF files
-            <input type="file" id="pdfFilesInput" accept="application/pdf" multiple>
-          </label>
-          <div class="action-group" style="align-self:flex-end;">
-            <button type="button" id="parseBtn" class="btn btn-primary">Generate Report</button>
-            <button type="button" id="clearDataBtn" class="btn btn-secondary">Clear</button>
-          </div>
-        </div>
-        <p id="uploadStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
-      </section>
-
-      <!-- STEP 2: FILTER & EXPORT -->
-      <section class="card filter-card" aria-label="Filter Results">
-        <div class="card-header">
-          <h2 class="card-title">2. Filter &amp; Export Report</h2>
-          <span class="card-hint">Filter across all loaded PDFs and download Excel or PDF</span>
-        </div>
-
-        <div class="filter-grid">
-          <label for="filterExam">Exam
-            <select id="filterExam"><option value="">All Exams</option></select>
-          </label>
-          <label for="filterDept">Department
-            <select id="filterDept"><option value="">All Departments</option></select>
-          </label>
-          <label for="filterBatch">Batch
-            <select id="filterBatch"><option value="">All Batches</option></select>
-          </label>
-          <label for="filterEntry">Entry Type
-            <select id="filterEntry">
-              <option value="">All</option>
-              <option value="REGULAR">Regular</option>
-              <option value="LATERAL">Lateral Entry</option>
-            </select>
-          </label>
-          <label for="filterStatus">Status
-            <select id="filterStatus">
-              <option value="">All</option>
-              <option value="PASS">PASS</option>
-              <option value="FAIL">FAIL</option>
-              <option value="ABSENT">ABSENT</option>
-              <option value="WITHHELD">WITHHELD</option>
-            </select>
-          </label>
-          <label for="filterRegNo">Register No
-            <input type="text" id="filterRegNo" placeholder="e.g., KSD23CS001">
-          </label>
-          <label for="filterCourse">Course Code
-            <input type="text" id="filterCourse" placeholder="e.g., CST302">
-          </label>
-        </div>
-
-        <div class="action-row">
-          <div class="action-group">
-            <button type="button" id="applyFiltersBtn" class="btn btn-primary">Apply Filters</button>
-            <button type="button" id="resetFiltersBtn" class="btn btn-secondary">Reset Filters</button>
-          </div>
-          <div class="action-group">
-            <button type="button" id="exportExcelBtn" class="btn btn-excel">Export Excel</button>
-            <button type="button" id="exportPdfBtn" class="btn btn-pdf">Export PDF</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- SUMMARY KPI CARDS -->
-      <section class="summary-grid" id="summaryGrid" aria-label="Result Summary">
-        <div class="stat-card stat-blue">
-          <span class="stat-value" id="statRecords">0</span>
-          <small class="stat-label">Course Records</small>
-        </div>
-        <div class="stat-card stat-violet">
-          <span class="stat-value" id="statStudents">0</span>
-          <small class="stat-label">Unique Students</small>
-        </div>
-        <div class="stat-card stat-green">
-          <span class="stat-value" id="statPass">0</span>
-          <small class="stat-label">Passed</small>
-        </div>
-        <div class="stat-card stat-red">
-          <span class="stat-value" id="statFail">0</span>
-          <small class="stat-label">Failed / AB / WH</small>
-        </div>
-      </section>
-
-      <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
-
-      <!-- RESULTS TABLE -->
-      <section class="table-card" aria-label="Filtered Results Table">
-        <div class="table-wrap">
-          <table id="resultsTable">
-            <thead>
-              <tr>
-                <th>Register No</th>
-                <th>Type</th>
-                <th>Dept</th>
-                <th>Batch</th>
-                <th>Exam</th>
-                <th>Course Code</th>
-                <th>Course Name</th>
-                <th>Grade</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="resultsTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-
-    <footer class="portal-footer">
-      <p>KTU SAMARTH &middot; Instant Client-Side PDF Report Generator</p>
-    </footer>
+      <div id="fileListContainer" class="file-list">
+        <div id="fileListHeader" class="file-list-header">Loaded PDF Files</div>
+        <ul id="fileList"></ul>
+      </div>
+    </div>
   </div>
 
-  <script src="app.js?v=2"></script>
+  <script>
+    const folderInput = document.getElementById('folderInput');
+    const fileInput = document.getElementById('fileInput');
+    const uploadStatus = document.getElementById('uploadStatus');
+    const fileListContainer = document.getElementById('fileListContainer');
+    const fileListHeader = document.getElementById('fileListHeader');
+    const fileList = document.getElementById('fileList');
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    async function handleSelectedFiles(fileCollection, sourceLabel) {
+      const allFiles = Array.from(fileCollection);
+
+      // Filter strictly for PDF files (case-insensitive)
+      const pdfFiles = allFiles.filter(
+        (file) =>
+          file.type === 'application/pdf' ||
+          file.name.toLowerCase().endsWith('.pdf')
+      );
+
+      fileList.innerHTML = '';
+
+      if (pdfFiles.length === 0) {
+        fileListContainer.style.display = 'none';
+        uploadStatus.textContent = `No PDF files found in the selected ${sourceLabel}.`;
+        return;
+      }
+
+      uploadStatus.textContent = `Found ${pdfFiles.length} PDF file(s). Processing...`;
+      fileListHeader.textContent = `Loaded PDF Files (${pdfFiles.length})`;
+      fileListContainer.style.display = 'block';
+
+      for (const file of pdfFiles) {
+        const displayPath = file.webkitRelativePath || file.name;
+
+        const li = document.createElement('li');
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = displayPath;
+
+        const sizeSpan = document.createElement('span');
+        sizeSpan.className = 'file-size';
+        sizeSpan.textContent = formatBytes(file.size);
+
+        li.appendChild(nameSpan);
+        li.appendChild(sizeSpan);
+        fileList.appendChild(li);
+
+        // Connect to your existing PDF parser function here:
+        // await parseSingleKTUPdf(file);
+      }
+
+      uploadStatus.textContent = `Successfully loaded ${pdfFiles.length} PDF file(s) from ${sourceLabel}.`;
+    }
+
+    folderInput.addEventListener('change', (e) => {
+      handleSelectedFiles(e.target.files, 'folder');
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      handleSelectedFiles(e.target.files, 'selection');
+    });
+  </script>
 </body>
 </html>
