@@ -1,9 +1,10 @@
 body {
-  font-family: Arial, sans-serif;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background-color: #f8fafc;
   max-width: 1320px;
   margin: 40px auto;
   padding: 0 20px;
-  color: #1f2937;
+  color: #0f172a;
 }
 
 form {
@@ -11,14 +12,14 @@ form {
   gap: 12px;
   align-items: center;
   padding: 20px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  background: #f9fafb;
+  background: #f8fafc;
 }
 
 button {
   padding: 9px 16px;
-  background-color: #2563eb;
+  background-color: #1e3a8a;
   color: white;
   border: none;
   border-radius: 5px;
@@ -44,7 +45,7 @@ button:hover {
   display: flex;
   gap: 8px;
   margin-top: 20px;
-  border-bottom: 2px solid #d1d5db;
+  border-bottom: 2px solid #e2e8f0;
 }
 
 .tab-btn {
@@ -64,9 +65,9 @@ button:hover {
 .class-setup-card {
   margin-top: 18px;
   padding: 16px 20px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
-  background: #f9fafb;
+  background: #f8fafc;
 }
 
 .class-setup-card h3 {
@@ -171,7 +172,7 @@ h2 {
 .class-student-group,
 .faculty-group {
   margin-top: 20px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #e2e8f0;
   border-radius: 8px;
   overflow: hidden;
   background: #ffffff;
@@ -232,7 +233,7 @@ table {
 }
 
 th, td {
-  border: 1px solid #d1d5db;
+  border: 1px solid #e2e8f0;
   padding: 8px 10px;
   text-align: center;
 }
@@ -272,7 +273,7 @@ th, td {
   width: 100%;
   max-width: 360px;
   padding: 9px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid #e2e8f0;
   border-radius: 6px;
   font-size: 14px;
 }
@@ -310,7 +311,7 @@ th {
 }
 
 .total-row {
-  background-color: #f9fafb;
+  background-color: #f8fafc;
 }
 .top-nav {
   display: flex;
@@ -341,3 +342,4 @@ th {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
 }
+
