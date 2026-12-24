@@ -39,6 +39,16 @@ function classifyAttemptType(examName = '') {
   return 'Regular';
 }
 
+function extractSemester(examName = '') {
+  const match = examName.match(/\bS([1-8])\b/i);
+  return match ? `S${match[1]}` : 'Other';
+}
+
+function getSemesterOrder(sem) {
+  const m = sem.match(/^S(\d)$/);
+  return m ? parseInt(m[1], 10) : 99;
+}
+
 async function parseKtuPdf(file) {
   const buffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
@@ -274,13 +284,20 @@ function lookupStudentDetails() {
   let backlogs = 0;
   let clearedAfterFail = 0;
 
-  // Build consolidated rows per course
-  const consolidatedRows = [];
+  // Build consolidated rows grouped by earliest semester (S1, S2, ...)
+  const semesterMap = new Map();
+
   courseAttemptsMap.forEach((attempts, courseCode) => {
+    // Determine course semester from its attempts (smallest S1-S8 wins)
+    const semesters = attempts.map(a => extractSemester(a.exam));
+    semesters.sort((a, b) => getSemesterOrder(a) - getSemesterOrder(b));
+    const semester = semesters[0];
+
     const hasFailed = attempts.some(a => a.status !== 'PASS');
     const passAttempts = attempts.filter(a => a.status === 'PASS');
     const latestPass = passAttempts.length ? passAttempts[passAttempts.length - 1] : null;
     const latestAttempt = attempts[attempts.length - 1];
+    const chances = attempts.length;
 
     let finalStatus = '';
     let finalGrade = '';
@@ -302,7 +319,7 @@ function lookupStudentDetails() {
           .filter(a => a.status !== 'PASS')
           .map(a => `${a.grade} (${classifyAttemptType(a.exam)})`)
           .join(', ');
-        remarks = `Failed [${failDetail}] → Passed via ${passType}`;
+        remarks = `Cleared in ${chances} chance(s) — Failed [${failDetail}] → Passed via ${passType}`;
       } else {
         finalStatus = 'PASS';
         badgeClass = 'badge-pass';
@@ -315,26 +332,34 @@ function lookupStudentDetails() {
       finalExam = latestAttempt.exam;
       badgeClass = latestAttempt.status === 'FAIL' ? 'badge-fail' : 'badge-absent';
       remarks =
-        attempts.length > 1
-          ? `Active backlog (${attempts.length} attempts)`
-          : 'Active backlog';
+        chances > 1
+          ? `Active backlog (${chances} chances attempted)`
+          : 'Active backlog (1 chance attempted)';
     }
 
-    consolidatedRows.push({
+    if (!semesterMap.has(semester)) {
+      semesterMap.set(semester, []);
+    }
+    semesterMap.get(semester).push({
       course_code: courseCode,
       course_name: attempts.find(a => a.course_name)?.course_name || '',
       exam: finalExam,
       grade: finalGrade,
+      chances,
       status: finalStatus,
       badgeClass,
       remarks
     });
   });
 
+  const sortedSemesters = [...semesterMap.keys()].sort(
+    (a, b) => getSemesterOrder(a) - getSemesterOrder(b)
+  );
+
   const sample = studentRecords[0];
   setStatus(
     'studentLookupStatus',
-    `${regNo} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} course(s) cleared via Supplementary/Revaluation.`
+    `${regNo} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} backlog course(s) cleared via Supplementary/Revaluation.`
   );
 
   document.getElementById('stuTotalCourses').textContent = totalCourses;
@@ -343,18 +368,34 @@ function lookupStudentDetails() {
 
   tbody.innerHTML = '';
   const frag = document.createDocumentFragment();
-  consolidatedRows.forEach(r => {
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-      <td>${r.exam}</td>
-      <td>${r.course_code}</td>
-      <td>${r.course_name}</td>
-      <td>${r.grade}</td>
-      <td class="${r.badgeClass}">${r.status}</td>
-      <td>${r.remarks}</td>
+
+  sortedSemesters.forEach(sem => {
+    // Semester group header row
+    const headerTr = document.createElement('tr');
+    headerTr.innerHTML = `
+      <td colspan="7" style="background:#f1f5f9; color:#0f172a; font-weight:700; padding:10px 12px; letter-spacing:0.02em;">
+        ${sem === 'Other' ? 'Other / Unclassified' : `Semester ${sem.slice(1)} (${sem})`}
+      </td>
     `;
-    frag.appendChild(tr);
+    frag.appendChild(headerTr);
+
+    // Sort courses inside each semester alphabetically by course code
+    const courses = semesterMap.get(sem).sort((a, b) => a.course_code.localeCompare(b.course_code));
+    courses.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${r.exam}</td>
+        <td>${r.course_code}</td>
+        <td>${r.course_name}</td>
+        <td>${r.grade}</td>
+        <td style="text-align:center; font-weight:600;">${r.chances}</td>
+        <td class="${r.badgeClass}">${r.status}</td>
+        <td>${r.remarks}</td>
+      `;
+      frag.appendChild(tr);
+    });
   });
+
   tbody.appendChild(frag);
   panel.style.display = 'block';
 }
