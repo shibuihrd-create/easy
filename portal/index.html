@@ -51,7 +51,7 @@
 
         <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
           <label for="pdfFilesInput" style="flex:1; min-width:260px;">
-            Select a folder containing KTU Result PDF files (only <code>result*.pdf</code> files will be loaded)
+            Select a folder containing KTU Result PDF files (only top-level <code>result*.pdf</code> files will be loaded)
             <input
               type="file"
               id="pdfFilesInput"
@@ -119,6 +119,59 @@
           <div class="action-group">
             <button type="button" id="exportExcelBtn" class="btn btn-excel">Export Excel</button>
             <button type="button" id="exportPdfBtn" class="btn btn-pdf">Export PDF</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: STUDENT KTU ID LOOKUP -->
+      <section class="card" aria-label="Student KTU ID Lookup">
+        <div class="card-header">
+          <h2 class="card-title">3. Student KTU ID Lookup</h2>
+          <span class="card-hint">Enter a Register No to view consolidated results, courses, and backlogs</span>
+        </div>
+
+        <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
+          <label for="studentLookupInput" style="flex:1; min-width:260px;">
+            Student KTU ID (Register No)
+            <input type="text" id="studentLookupInput" placeholder="e.g., ADR22EC003">
+          </label>
+          <div class="action-group" style="align-self:flex-end;">
+            <button type="button" id="getStudentDetailsBtn" class="btn btn-primary">Get Details</button>
+            <button type="button" id="clearStudentLookupBtn" class="btn btn-secondary">Clear</button>
+          </div>
+        </div>
+
+        <p id="studentLookupStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
+
+        <div id="studentDetailsPanel" style="display:none; margin-top:16px;">
+          <div class="summary-grid" style="margin-bottom:14px;">
+            <div class="stat-card stat-blue">
+              <span class="stat-value" id="stuTotalCourses">0</span>
+              <small class="stat-label">Total Courses</small>
+            </div>
+            <div class="stat-card stat-green">
+              <span class="stat-value" id="stuPassedCourses">0</span>
+              <small class="stat-label">Passed</small>
+            </div>
+            <div class="stat-card stat-red">
+              <span class="stat-value" id="stuBacklogs">0</span>
+              <small class="stat-label">Backlogs</small>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="border:1px solid #e2e8f0; border-radius:10px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Exam</th>
+                  <th>Course Code</th>
+                  <th>Course Name</th>
+                  <th>Grade</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="studentDetailsTableBody"></tbody>
+            </table>
           </div>
         </div>
       </section>
