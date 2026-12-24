@@ -33,7 +33,7 @@ async function parseKtuPdf(file) {
     fullText += ' ' + pageText;
   }
 
-  // Normalize whitespace & fix split parentheses like "( A + )" -> "(A+)"
+  // Normalize whitespace & fix split parentheses/pluses like "( A + )" -> "(A+)"
   const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
   const cleanAll = fullText
     .replace(/\s+/g, ' ')
@@ -53,7 +53,7 @@ async function parseKtuPdf(file) {
   // 2. Course Code -> Course Name mapping
   const courseMap = {};
   const courseTableRegex =
-    /\b([A-Z]{2,4}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:[A-Z]{2,4}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
+    /\b((?:\d{2})?[A-Z]{2,4}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:(?:\d{2})?[A-Z]{2,4}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
   for (const cm of cleanAll.matchAll(courseTableRegex)) {
     const code = cm[1].toUpperCase();
     const name = cm[2].replace(/\s+/g, ' ').trim();
@@ -65,7 +65,7 @@ async function parseKtuPdf(file) {
   // 3. Regular & Lateral Entry register numbers & grades
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
   const courseGradeRegex =
-    /\b([A-Z]{2,4}\d{3})\s*\(\s*(S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|Pass)\s*\)/gi;
+    /\b((?:\d{2})?[A-Z]{2,4}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
 
   const records = [];
   const matches = [...cleanAll.matchAll(regRegex)];
@@ -91,9 +91,15 @@ async function parseKtuPdf(file) {
       let status = 'PASS';
       let grade = rawGrade;
 
-      if (['F', 'FE', 'I'].includes(rawGrade)) status = 'FAIL';
-      else if (['ABSENT', 'AB'].includes(rawGrade)) { status = 'ABSENT'; grade = 'AB'; }
-      else if (rawGrade === 'WITHHELD') { status = 'WITHHELD'; grade = 'WH'; }
+      if (['F', 'FE', 'I'].includes(rawGrade)) {
+        status = 'FAIL';
+      } else if (['ABSENT', 'AB'].includes(rawGrade)) {
+        status = 'ABSENT';
+        grade = 'AB';
+      } else if (['WITHHELD', 'WH'].includes(rawGrade)) {
+        status = 'WITHHELD';
+        grade = 'WH';
+      }
 
       records.push({
         reg_no: regNo,
@@ -147,7 +153,10 @@ function applyFilters() {
   });
 
   renderTable(currentRows);
-  setStatus('queryStatus', allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : '');
+  setStatus(
+    'queryStatus',
+    allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : ''
+  );
 }
 
 function renderTable(rows) {
@@ -222,43 +231,49 @@ async function processSelectedPdfs() {
 
   setStatus('uploadStatus', `Reading ${files.length} "result*.pdf" file(s)... please wait.`);
 
-  try {
-    allRecords = [];
-    const examNames = [];
-    let lastSample = '';
+  allRecords = [];
+  const examNames = new Set();
+  const failedFiles = [];
+  let lastSample = '';
 
-    for (const file of files) {
+  for (let idx = 0; idx < files.length; idx++) {
+    const file = files[idx];
+    setStatus(
+      'uploadStatus',
+      `Processing ${idx + 1} of ${files.length}: ${file.webkitRelativePath || file.name}...`
+    );
+    try {
       const parsed = await parseKtuPdf(file);
       allRecords.push(...parsed.records);
       lastSample = parsed.sampleText;
-      if (parsed.records.length) examNames.push(parsed.examName);
+      if (parsed.records.length) examNames.add(parsed.examName);
+    } catch (err) {
+      console.error(`Failed to parse ${file.name}:`, err);
+      failedFiles.push(file.name);
     }
+  }
 
-    if (!allRecords.length) {
-      setStatus(
-        'uploadStatus',
-        `No KTU register numbers/grades matched. Sample PDF text read: "${lastSample}"`,
-        true
-      );
-      populateDropdowns();
-      applyFilters();
-      return;
-    }
-
+  if (!allRecords.length) {
     setStatus(
       'uploadStatus',
-      `Loaded ${allRecords.length} course records from ${files.length} file(s): ${examNames.join(', ')}`
+      `No KTU register numbers/grades matched. Sample PDF text read: "${lastSample}"`,
+      true
     );
     populateDropdowns();
     applyFilters();
-  } catch (err) {
-    console.error(err);
-    setStatus('uploadStatus', `Error reading PDF: ${err.message}`, true);
+    return;
   }
+
+  const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed to read)` : '';
+  setStatus(
+    'uploadStatus',
+    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
+  );
+  populateDropdowns();
+  applyFilters();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Auto-parse immediately when a folder is chosen OR when clicking Generate Report
   document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
   document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
 
