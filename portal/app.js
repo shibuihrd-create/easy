@@ -3,6 +3,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 let allRecords = [];
 let currentRows = [];
+let studentNameMap = new Map();
 let studentSemesterData = new Map();
 let studentSortedSemesters = [];
 let backlogBuckets = {
@@ -52,6 +53,95 @@ function getAllPdfFiles(fileList) {
     `Folder scan: ${all.length} total files, ${matched.length} PDF(s) found, ${skipped.length} non-PDF file(s) skipped.`
   );
   return { matched, skipped };
+}
+
+function saveStudentName(regNoRaw, nameRaw) {
+  const regNo = String(regNoRaw || '').trim().toUpperCase();
+  const name = String(nameRaw || '').replace(/\s+/g, ' ').trim();
+  if (/^L?[A-Z]{3}\d{2}[A-Z]{2}\d{3}$/.test(regNo) && name && name.length >= 2) {
+    studentNameMap.set(regNo, name);
+  }
+}
+
+async function processRollListFile() {
+  const input = document.getElementById('rollListInput');
+  const file = input?.files?.[0];
+  if (!file) {
+    setStatus('rollListStatus', 'Please select a Roll List file (.xlsx, .xls, .csv, or .pdf) first.', true);
+    return;
+  }
+
+  const lowerName = file.name.toLowerCase();
+  setStatus('rollListStatus', `Reading ${file.name}...`);
+  studentNameMap = new Map();
+
+  try {
+    if (lowerName.endsWith('.pdf') || file.type === 'application/pdf') {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      let fullText = '';
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const content = await page.getTextContent();
+        fullText += ' ' + content.items.map(item => item.str).join(' ');
+      }
+      const cleanText = fullText.replace(/\s+/g, ' ').trim();
+      const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
+      const matches = [...cleanText.matchAll(regRegex)];
+
+      for (let i = 0; i < matches.length; i++) {
+        const regNo = matches[i][1].toUpperCase();
+        const start = matches[i].index + regNo.length;
+        const end = i + 1 < matches.length ? matches[i + 1].index : Math.min(cleanText.length, start + 60);
+        const rawChunk = cleanText.slice(start, end).trim();
+        const nameMatch = rawChunk.match(/^[\s,:-]*([A-Za-z][A-Za-z.\s]{1,50})/);
+        if (nameMatch) {
+          saveStudentName(regNo, nameMatch[1]);
+        }
+      }
+    } else {
+      // Excel (.xlsx, .xls) or CSV
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: 'array' });
+      wb.SheetNames.forEach(sheetName => {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+        rows.forEach(row => {
+          const cells = row.map(c => String(c || '').trim());
+          const regIdx = cells.findIndex(c => /\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b/i.test(c));
+          if (regIdx === -1) return;
+
+          const regMatch = cells[regIdx].match(/\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/i);
+          if (!regMatch) return;
+          const regNo = regMatch[1].toUpperCase();
+
+          // Prefer the next non-empty cell that looks like a name
+          let name = '';
+          for (let j = regIdx + 1; j < cells.length; j++) {
+            if (cells[j] && /[A-Za-z]{2,}/.test(cells[j])) {
+              name = cells[j];
+              break;
+            }
+          }
+          // Fallback: check the cell before the KTU ID
+          if (!name && regIdx > 0 && /[A-Za-z]{2,}/.test(cells[regIdx - 1])) {
+            name = cells[regIdx - 1];
+          }
+          if (name) saveStudentName(regNo, name);
+        });
+      });
+    }
+
+    if (!studentNameMap.size) {
+      setStatus('rollListStatus', 'No KTU ID / student name pairs found in the uploaded file.', true);
+      return;
+    }
+
+    setStatus('rollListStatus', `Loaded ${studentNameMap.size} student name(s) from ${file.name}.`);
+    if (allRecords.length) applyFilters();
+  } catch (err) {
+    console.error('Failed to parse roll list:', err);
+    setStatus('rollListStatus', `Failed to read roll list: ${err.message}`, true);
+  }
 }
 
 function classifyAttemptType(examName = '') {
@@ -251,8 +341,9 @@ function showBacklogBucket(bucketKey) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'id-chip';
-      chip.textContent = regNo;
-      chip.title = `View ${regNo} details in Tab 3`;
+      const studentName = studentNameMap.get(regNo);
+      chip.textContent = studentName ? `${regNo} — ${studentName}` : regNo;
+      chip.title = `View ${studentName || regNo} details in Tab 3`;
       chip.addEventListener('click', () => {
         const inp = document.getElementById('studentLookupInput');
         if (inp) inp.value = regNo;
@@ -520,9 +611,11 @@ function lookupStudentDetails() {
   );
 
   const sample = studentRecords[0];
+  const studentName = studentNameMap.get(regNo);
+  const namePart = studentName ? ` (${studentName})` : '';
   setStatus(
     'studentLookupStatus',
-    `${regNo} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} backlog course(s) cleared via Supplementary/Revaluation.`
+    `${regNo}${namePart} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} backlog course(s) cleared via Supplementary/Revaluation.`
   );
 
   document.getElementById('stuTotalCourses').textContent = totalCourses;
@@ -658,6 +751,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('studentDetailsPanel');
     if (panel) panel.style.display = 'none';
     setStatus('studentLookupStatus', '');
+  });
+
+  document.getElementById('rollListInput')?.addEventListener('change', processRollListFile);
+  document.getElementById('loadRollListBtn')?.addEventListener('click', processRollListFile);
+  document.getElementById('clearRollListBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('rollListInput');
+    if (inp) inp.value = '';
+    studentNameMap = new Map();
+    setStatus('rollListStatus', '');
+    if (allRecords.length) applyFilters();
   });
 
   document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
