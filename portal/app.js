@@ -11,7 +11,7 @@ function setStatus(id, msg, isError = false) {
   el.style.color = isError ? '#b91c1c' : '#1e3a8a';
 }
 
-function getMatchingResultPdfs(fileList) {
+function getAllPdfFiles(fileList) {
   const all = Array.from(fileList || []);
   const matched = [];
   const skipped = [];
@@ -19,15 +19,14 @@ function getMatchingResultPdfs(fileList) {
   for (const f of all) {
     const lowerName = f.name.toLowerCase();
     const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    if (isPdf && lowerName.startsWith('result')) {
+    if (isPdf) {
       matched.push(f);
-    } else if (isPdf) {
+    } else {
       skipped.push(f.name);
     }
   }
 
-  console.log(`Folder scan: ${all.length} total files, ${matched.length} matched "result*.pdf", ${skipped.length} other PDFs skipped.`);
-  if (skipped.length) console.log('Skipped PDFs:', skipped.slice(0, 10));
+  console.log(`Folder scan: ${all.length} total files, ${matched.length} PDF(s) found,${skipped.length} non-PDF file(s) skipped.`);
   return { matched, skipped };
 }
 
@@ -45,6 +44,7 @@ async function parseKtuPdf(file) {
     fullText += ' ' + pageText;
   }
 
+  // Normalize whitespace & fix split parentheses/pluses like "( A + )" -> "(A+)"
   const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
   const cleanAll = fullText
     .replace(/\s+/g, ' ')
@@ -166,7 +166,7 @@ function applyFilters() {
   renderTable(currentRows);
   setStatus(
     'queryStatus',
-    allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : ''
+    allRecords.length ? `Showing ${currentRows.length} of${allRecords.length} record(s).` : ''
   );
 }
 
@@ -226,24 +226,17 @@ async function processSelectedPdfs() {
     return;
   }
 
-  const { matched: files, skipped } = getMatchingResultPdfs(allFiles);
+  const { matched: files } = getAllPdfFiles(allFiles);
 
   if (!files.length) {
     allRecords = [];
     populateDropdowns();
     applyFilters();
-    const skippedInfo = skipped.length
-      ? ` Found ${skipped.length} other PDF(s) such as: ${skipped.slice(0, 3).join(', ')}.`
-      : '';
-    setStatus(
-      'uploadStatus',
-      `No PDF files starting with "result" found in the selected folder.${skippedInfo}`,
-      true
-    );
+    setStatus('uploadStatus', 'No PDF files found in the selected folder.', true);
     return;
   }
 
-  setStatus('uploadStatus', `Reading ${files.length} "result*.pdf" file(s)... please wait.`);
+  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
 
   allRecords = [];
   const examNames = new Set();
@@ -254,84 +247,4 @@ async function processSelectedPdfs() {
     const file = files[idx];
     setStatus(
       'uploadStatus',
-      `Processing ${idx + 1} of ${files.length}: ${file.webkitRelativePath || file.name}...`
-    );
-    try {
-      const parsed = await parseKtuPdf(file);
-      allRecords.push(...parsed.records);
-      lastSample = parsed.sampleText;
-      if (parsed.records.length) examNames.add(parsed.examName);
-    } catch (err) {
-      console.error(`Failed to parse ${file.name}:`, err);
-      failedFiles.push(`${file.name} (${err.message})`);
-    }
-  }
-
-  if (!allRecords.length) {
-    const failMsg = failedFiles.length ? ` Errors: ${failedFiles.join('; ')}` : '';
-    setStatus(
-      'uploadStatus',
-      `No KTU register numbers/grades matched.${failMsg} Sample text: "${lastSample}"`,
-      true
-    );
-    populateDropdowns();
-    applyFilters();
-    return;
-  }
-
-  const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
-  setStatus(
-    'uploadStatus',
-    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
-  );
-  populateDropdowns();
-  applyFilters();
-}
-
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
-  document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
-
-  document.getElementById('clearDataBtn')?.addEventListener('click', () => {
-    document.getElementById('pdfFilesInput').value = '';
-    setStatus('uploadStatus', '');
-    allRecords = [];
-    populateDropdowns();
-    applyFilters();
-  });
-
-  document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
-  document.getElementById('resetFiltersBtn')?.addEventListener('click', () => {
-    ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
-      .forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
-    applyFilters();
-  });
-
-  document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
-    if (!currentRows.length) return alert('No records to export.');
-    const ws = XLSX.utils.json_to_sheet(currentRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'KTU Results');
-    XLSX.writeFile(wb, 'KTU_SAMARTH_Results.xlsx');
-  });
-
-  document.getElementById('exportPdfBtn')?.addEventListener('click', () => {
-    if (!currentRows.length) return alert('No records to export.');
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF('landscape');
-    doc.text('KTU SAMARTH — Filtered Result Report', 14, 15);
-    doc.autoTable({
-      startY: 22,
-      head: [['Register No', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status']],
-      body: currentRows.map(r => [
-        r.reg_no, r.entry_type, r.department, r.batch, r.exam, r.course_code, r.course_name, r.grade, r.status
-      ])
-    });
-    doc.save('KTU_SAMARTH_Results.pdf');
-  });
-
-  renderTable([]);
-});
+      `Processing ${idx
