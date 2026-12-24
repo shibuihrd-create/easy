@@ -102,10 +102,10 @@ async function parseKtuPdf(file) {
     }
   }
 
-  // 3. Regular & Lateral Entry register numbers & grades
+  // 3. Regular & Lateral Entry register numbers & grades (LP treated as PASS)
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
   const courseGradeRegex =
-    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
+    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|LP|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
 
   const records = [];
   const matches = [...cleanAll.matchAll(regRegex)];
@@ -366,7 +366,7 @@ function lookupStudentDetails() {
       finalGrade = latestPass.grade;
       finalExam = latestPass.exam;
 
-      if (hasFailed) {
+      if (hasFailed || chances >= 2) {
         clearedAfterFail++;
         finalStatus = 'CLEARED';
         badgeClass = 'badge-pass';
@@ -374,11 +374,20 @@ function lookupStudentDetails() {
           .filter(a => a.status !== 'PASS')
           .map(a => `${a.grade} (${classifyAttemptType(a.exam)})`)
           .join(', ');
-        remarks = `Cleared in ${chances} chance(s) — Failed [${failDetail}] → Passed via ${passType}`;
+        const viaLabel =
+          passType === 'Revaluation'
+            ? 'Revaluation'
+            : '<span class="text-supple">Supplementary</span>';
+        remarks = failDetail
+          ? `Cleared in ${chances} chance(s) — Failed [${failDetail}] → Passed via ${viaLabel}`
+          : `Passed via ${viaLabel} (${chances} chances)`;
       } else {
         finalStatus = 'PASS';
         badgeClass = 'badge-pass';
-        remarks = passType === 'Regular' ? 'Passed in Regular' : `Passed (${passType})`;
+        remarks =
+          passType === 'Regular'
+            ? 'Passed in Regular'
+            : `Passed (${passType === 'Supplementary' ? '<span class="text-supple">Supplementary</span>' : passType})`;
       }
     } else {
       backlogs++;
