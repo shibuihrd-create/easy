@@ -103,11 +103,17 @@
     }
     .id-chips {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+      flex-direction: column;
+      gap: 6px;
     }
     .id-chip {
-      padding: 5px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       background: #ffffff;
@@ -115,11 +121,21 @@
       font-size: 0.85rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      overflow-x: auto;
     }
     .id-chip:hover {
       background: #1e3a8a;
       color: #ffffff;
       border-color: #1e3a8a;
+    }
+    .id-chip .chip-subjects {
+      color: #b91c1c;
+      font-weight: 500;
+      margin-left: auto;
+    }
+    .id-chip:hover .chip-subjects {
+      color: #fecaca;
     }
   </style>
 </head>
@@ -406,6 +422,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
