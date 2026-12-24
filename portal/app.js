@@ -508,6 +508,57 @@ function renderTable(rows) {
     else backlogBuckets['6+'].push(regNo);
   });
 
+  // Subject-wise active backlog count (sorted descending by count, then by code)
+  const subjectBacklogCounts = new Map(); // courseCode -> Set of regNos
+  const courseNameLookup = new Map();
+  rows.forEach(r => {
+    if (r.course_name && !courseNameLookup.has(r.course_code)) {
+      courseNameLookup.set(r.course_code, r.course_name);
+    }
+  });
+
+  studentCourseMap.forEach((courseMap, regNo) => {
+    courseMap.forEach((entry, courseCode) => {
+      if (entry.status !== 'PASS') {
+        if (!subjectBacklogCounts.has(courseCode)) {
+          subjectBacklogCounts.set(courseCode, new Set());
+        }
+        subjectBacklogCounts.get(courseCode).add(regNo);
+      }
+    });
+  });
+
+  const sortedSubjectBacklogs = [...subjectBacklogCounts.entries()]
+    .map(([code, regSet]) => ({
+      code,
+      name: courseNameLookup.get(code) || '',
+      count: regSet.size
+    }))
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+
+  const subjCard = document.getElementById('subjectBacklogSummaryCard');
+  const subjBody = document.getElementById('subjectBacklogSummaryBody');
+  if (subjCard && subjBody) {
+    subjBody.innerHTML = '';
+    if (!sortedSubjectBacklogs.length) {
+      subjCard.style.display = 'none';
+    } else {
+      const frag = document.createDocumentFragment();
+      sortedSubjectBacklogs.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td><strong>${item.code}</strong></td>
+          <td>${item.name || '—'}</td>
+          <td style="text-align:center; font-weight:700; color:#b91c1c;">${item.count}</td>
+        `;
+        frag.appendChild(tr);
+      });
+      subjBody.appendChild(frag);
+      subjCard.style.display = 'block';
+    }
+  }
+
   document.getElementById('statAllPass').textContent = backlogBuckets['0'].length;
   document.getElementById('statB1').textContent = backlogBuckets['1'].length;
   document.getElementById('statB2').textContent = backlogBuckets['2'].length;
