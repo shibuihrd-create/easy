@@ -1,15 +1,15 @@
 :root {
-  --bg: #f1f5f9;
+  --bg: #f8fafc;
   --surface: #ffffff;
   --border: #e2e8f0;
   --text: #0f172a;
   --muted: #64748b;
   --primary: #1e3a8a;
-  --primary-hover: #1d4ed8;
+  --primary-hover: #1e40af;
   --success: #15803d;
   --danger: #b91c1c;
   --warn: #b45309;
-  --rainbow: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
+  --rainbow: #1e3a8a;
   --radius: 12px;
   --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
@@ -84,13 +84,13 @@ body {
 }
 
 .cap { font-weight: 800; font-size: 1.08rem; }
-.c1 { color: #e11d48; }
-.c2 { color: #ea580c; }
-.c3 { color: #d97706; }
-.c4 { color: #16a34a; }
-.c5 { color: #0284c7; }
-.c6 { color: #7c3aed; }
-.c7 { color: #db2777; }
+.c1 { color: #1e3a8a; }
+.c2 { color: #1e3a8a; }
+.c3 { color: #1e3a8a; }
+.c4 { color: #1e3a8a; }
+.c5 { color: #1e3a8a; }
+.c6 { color: #1e3a8a; }
+.c7 { color: #1e3a8a; }
 
 .card {
   background: var(--surface);
@@ -258,7 +258,7 @@ thead th {
 
 tbody td {
   padding: 11px 14px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f8fafc;
   color: #1e293b;
 }
 
