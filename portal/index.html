@@ -51,7 +51,7 @@
 
         <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
           <label for="pdfFilesInput" style="flex:1; min-width:260px;">
-            Select a folder containing KTU Result PDF files
+            Select a folder containing KTU Result PDF files (only files starting with <code>result</code> will be loaded)
             <input
               type="file"
               id="pdfFilesInput"
@@ -124,74 +124,4 @@
       </section>
 
       <!-- SUMMARY KPI CARDS -->
-      <section class="summary-grid" id="summaryGrid" aria-label="Result Summary">
-        <div class="stat-card stat-blue">
-          <span class="stat-value" id="statRecords">0</span>
-          <small class="stat-label">Course Records</small>
-        </div>
-        <div class="stat-card stat-violet">
-          <span class="stat-value" id="statStudents">0</span>
-          <small class="stat-label">Unique Students</small>
-        </div>
-        <div class="stat-card stat-green">
-          <span class="stat-value" id="statPass">0</span>
-          <small class="stat-label">Passed</small>
-        </div>
-        <div class="stat-card stat-red">
-          <span class="stat-value" id="statFail">0</span>
-          <small class="stat-label">Failed / AB / WH</small>
-        </div>
-      </section>
-
-      <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
-
-      <!-- RESULTS TABLE -->
-      <section class="table-card" aria-label="Filtered Results Table">
-        <div class="table-wrap">
-          <table id="resultsTable">
-            <thead>
-              <tr>
-                <th>Register No</th>
-                <th>Type</th>
-                <th>Dept</th>
-                <th>Batch</th>
-                <th>Exam</th>
-                <th>Course Code</th>
-                <th>Course Name</th>
-                <th>Grade</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody id="resultsTableBody"></tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-
-    <footer class="portal-footer">
-      <p>KTU SAMARTH &middot; Instant Client-Side PDF Report Generator</p>
-    </footer>
-  </div>
-
-  <!-- Show count of PDF files detected when a folder is selected -->
-  <script>
-    document.getElementById('pdfFilesInput').addEventListener('change', function () {
-      const statusEl = document.getElementById('uploadStatus');
-      const allFiles = Array.from(this.files || []);
-      const pdfFiles = allFiles.filter(
-        (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
-      );
-
-      if (allFiles.length === 0) {
-        statusEl.textContent = '';
-      } else if (pdfFiles.length === 0) {
-        statusEl.textContent = 'No PDF files found in the selected folder.';
-      } else {
-        statusEl.textContent = `${pdfFiles.length} PDF file(s) found in folder. Click "Generate Report" to process.`;
-      }
-    });
-  </script>
-
-  <script src="app.js?v=2"></script>
-</body>
-</html>
+      <section class="summary-grid" id
