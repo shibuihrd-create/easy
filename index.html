@@ -21,7 +21,7 @@
 
     .container {
       width: 100%;
-      max-width: 1020px;
+      max-width: 1040px;
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-radius: 14px;
@@ -57,21 +57,31 @@
       margin: 0;
     }
 
-    /* Two-pane layout */
-    .split-layout {
-      display: grid;
-      grid-template-columns: 1fr 1.25fr;
-      min-height: 360px;
+    /* Full-width general description */
+    .about-banner {
+      padding: 26px 34px;
+      background-color: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .about-banner h2 {
+      margin: 0 0 8px;
+      font-size: 1.25rem;
+      color: #1e3a8a;
+      font-weight: 800;
+    }
+    .about-banner p {
+      margin: 0;
+      font-size: 0.97rem;
+      line-height: 1.65;
+      color: #334155;
     }
 
-    /* Left Pane: Links */
-    .left-pane {
-      padding: 32px 28px;
-      background-color: #f8fafc;
-      border-right: 1px solid #e2e8f0;
+    /* Paired link + description rows */
+    .modules-section {
+      padding: 28px 34px 34px;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      gap: 18px;
     }
     .pane-label {
       font-size: 0.8rem;
@@ -79,23 +89,29 @@
       text-transform: uppercase;
       letter-spacing: 1px;
       color: #64748b;
-      margin: 0 0 16px;
+      margin: 0 0 2px;
     }
+
+    .module-row {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+
     .nav-link {
-      display: block;
-      margin-bottom: 14px;
-      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 18px 20px;
       background-color: #1e3a8a;
       color: #ffffff;
       text-decoration: none;
       border-radius: 10px;
       font-weight: 700;
-      font-size: 1rem;
+      font-size: 1.02rem;
       box-shadow: 0 4px 10px rgba(30, 58, 138, 0.16);
       transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-    }
-    .nav-link:last-child {
-      margin-bottom: 0;
     }
     .nav-link span {
       display: block;
@@ -110,54 +126,34 @@
       box-shadow: 0 6px 16px rgba(30, 58, 138, 0.24);
     }
 
-    /* Right Pane: Site Description */
-    .right-pane {
-      padding: 32px 34px;
+    .module-desc {
       display: flex;
       flex-direction: column;
       justify-content: center;
-    }
-    .right-pane h2 {
-      margin: 0 0 12px;
-      font-size: 1.4rem;
-      color: #1e3a8a;
-      font-weight: 800;
-    }
-    .right-pane p {
-      margin: 0 0 16px;
-      font-size: 0.96rem;
-      line-height: 1.65;
-      color: #334155;
-    }
-    .feature-list {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .feature-list li {
-      padding: 12px 14px;
+      padding: 16px 20px;
       background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
       border-left: 4px solid #1e3a8a;
-      border-radius: 6px;
-      font-size: 0.92rem;
-      line-height: 1.5;
+      border-radius: 8px;
+      font-size: 0.94rem;
+      line-height: 1.6;
       color: #334155;
     }
-    .feature-list strong {
+    .module-desc strong {
       color: #0f172a;
+      margin-bottom: 4px;
+      font-size: 0.96rem;
     }
 
     /* Mobile responsive stacking */
     @media (max-width: 768px) {
-      .split-layout {
-        grid-template-columns: 1fr;
+      .about-banner,
+      .modules-section {
+        padding: 22px 20px;
       }
-      .left-pane {
-        border-right: none;
-        border-bottom: 1px solid #e2e8f0;
+      .module-row {
+        grid-template-columns: 1fr;
+        gap: 10px;
       }
     }
   </style>
@@ -170,41 +166,49 @@
       <h3>Student Academic Monitoring And Result Tracking Hub</h3>
     </div>
 
-    <div class="split-layout">
-      <!-- Left Pane: Navigation Links -->
-      <div class="left-pane">
-        <p class="pane-label">Portal Modules</p>
+    <!-- Full-Width General Description -->
+    <div class="about-banner">
+      <h2>About This Portal</h2>
+      <p>
+        <strong>KTU SAMARTH</strong> is a unified academic analysis and examination utility designed for APJ Abdul Kalam Technological University (KTU) institutions. It streamlines result processing, multi-semester performance tracking, and exam hall logistics in one centralized platform.
+      </p>
+    </div>
+
+    <!-- Links with Descriptions Side-by-Side -->
+    <div class="modules-section">
+      <p class="pane-label">Portal Modules</p>
+
+      <div class="module-row">
         <a href="./ktu/" class="nav-link">
           KTU Grade &amp; Performance Tracker
           <span>Single Exam Analysis</span>
         </a>
+        <div class="module-desc">
+          <strong>Single Exam Analysis</strong>
+          Upload KTU result PDFs to generate department, class, faculty, and student-wise grade reports with automatic SGPA calculations and Excel/PDF exports.
+        </div>
+      </div>
+
+      <div class="module-row">
         <a href="./portal/" class="nav-link">
           Academic Portal
           <span>Multiple Exams Analysis</span>
         </a>
+        <div class="module-desc">
+          <strong>Multiple Exams Analysis</strong>
+          Load multiple KTU result PDFs directly in your browser to filter by exam, department, batch, entry type, or status, and export consolidated reports.
+        </div>
+      </div>
+
+      <div class="module-row">
         <a href="./exam/" class="nav-link">
           Exam Seating Allocation
           <span>Hall &amp; Seat Management</span>
         </a>
-      </div>
-
-      <!-- Right Pane: Site Description -->
-      <div class="right-pane">
-        <h2>About This Portal</h2>
-        <p>
-          <strong>KTU SAMARTH</strong> is a unified academic analysis and examination utility designed for APJ Abdul Kalam Technological University (KTU) institutions. It streamlines result processing, performance tracking, and exam hall logistics in one place.
-        </p>
-        <ul class="feature-list">
-          <li>
-            <strong>Single Exam Analysis:</strong> Upload KTU result PDFs to generate department, class, faculty, and student-wise grade reports with SGPA calculations and Excel/PDF exports.
-          </li>
-          <li>
-            <strong>Multiple Exams Analysis:</strong> Track student and cohort performance across multiple semesters and examinations from a central dashboard.
-          </li>
-          <li>
-            <strong>Exam Seating Allocation:</strong> Organize exam halls and automate student seating arrangements quickly and accurately.
-          </li>
-        </ul>
+        <div class="module-desc">
+          <strong>Hall &amp; Seat Management</strong>
+          Import student and classroom Excel sheets to automate exam hall seating arrangements, avoid same-subject benchmates, and print notice-board charts.
+        </div>
       </div>
     </div>
   </div>
