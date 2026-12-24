@@ -76,10 +76,10 @@ async function parseKtuPdf(file) {
     ? examMatch[0].trim()
     : file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
 
-  // 2. Course Code -> Course Name mapping
+  // 2. Course Code -> Course Name mapping (supports 2019 & 2024 Scheme codes)
   const courseMap = {};
   const courseTableRegex =
-    /\b((?:\d{2})?[A-Z]{2,4}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:(?:\d{2})?[A-Z]{2,4}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
+    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:(?:\d{2})?[A-Z]{2,6}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
   for (const cm of cleanAll.matchAll(courseTableRegex)) {
     const code = cm[1].toUpperCase();
     const name = cm[2].replace(/\s+/g, ' ').trim();
@@ -91,7 +91,7 @@ async function parseKtuPdf(file) {
   // 3. Regular & Lateral Entry register numbers & grades
   const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
   const courseGradeRegex =
-    /\b((?:\d{2})?[A-Z]{2,4}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
+    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
 
   const records = [];
   const matches = [...cleanAll.matchAll(regRegex)];
