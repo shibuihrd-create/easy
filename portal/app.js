@@ -11,7 +11,7 @@ function setStatus(id, msg, isError = false) {
   el.style.color = isError ? '#b91c1c' : '#1e3a8a';
 }
 
-function getAllPdfFiles(fileList) {
+function getMatchingResultPdfs(fileList) {
   const all = Array.from(fileList || []);
   const matched = [];
   const skipped = [];
@@ -19,15 +19,15 @@ function getAllPdfFiles(fileList) {
   for (const f of all) {
     const lowerName = f.name.toLowerCase();
     const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    if (isPdf) {
+    if (isPdf && lowerName.startsWith('result')) {
       matched.push(f);
-    } else {
+    } else if (isPdf) {
       skipped.push(f.name);
     }
   }
 
   console.log(
-    `Folder scan: ${all.length} total files, ${matched.length} PDF(s) found, ${skipped.length} non-PDF file(s) skipped.`
+    `Folder scan: ${all.length} total files, ${matched.length} matched "result*.pdf", ${skipped.length} other PDF(s) skipped.`
   );
   return { matched, skipped };
 }
@@ -228,17 +228,24 @@ async function processSelectedPdfs() {
     return;
   }
 
-  const { matched: files } = getAllPdfFiles(allFiles);
+  const { matched: files, skipped } = getMatchingResultPdfs(allFiles);
 
   if (!files.length) {
     allRecords = [];
     populateDropdowns();
     applyFilters();
-    setStatus('uploadStatus', 'No PDF files found in the selected folder.', true);
+    const skippedInfo = skipped.length
+      ? ` Skipped ${skipped.length} other PDF(s) such as: ${skipped.slice(0, 3).join(', ')}.`
+      : '';
+    setStatus(
+      'uploadStatus',
+      `No PDF files starting with "result" found in the selected folder.${skippedInfo}`,
+      true
+    );
     return;
   }
 
-  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
+  setStatus('uploadStatus', `Reading ${files.length} "result*.pdf" file(s)... please wait.`);
 
   allRecords = [];
   const examNames = new Set();
