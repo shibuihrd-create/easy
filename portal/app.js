@@ -5,6 +5,15 @@ let allRecords = [];
 let currentRows = [];
 let studentSemesterData = new Map();
 let studentSortedSemesters = [];
+let backlogBuckets = {
+  '0': [],
+  '1': [],
+  '2': [],
+  '3': [],
+  '4': [],
+  '5': [],
+  '6+': []
+};
 
 function switchMainTab(tabId) {
   document.querySelectorAll('.main-tab').forEach(btn => {
@@ -210,14 +219,64 @@ function applyFilters() {
   );
 }
 
+function showBacklogBucket(bucketKey) {
+  const panel = document.getElementById('backlogIdsPanel');
+  const titleEl = document.getElementById('backlogIdsTitle');
+  const listEl = document.getElementById('backlogIdsList');
+  if (!panel || !titleEl || !listEl) return;
+
+  document.querySelectorAll('#summaryGrid .stat-card').forEach(card => {
+    card.classList.toggle('active-bucket', card.dataset.bucket === bucketKey);
+  });
+
+  const ids = (backlogBuckets[bucketKey] || []).slice().sort();
+  const labelMap = {
+    '0': 'All Pass',
+    '1': '1 Backlog',
+    '2': '2 Backlogs',
+    '3': '3 Backlogs',
+    '4': '4 Backlogs',
+    '5': '5 Backlogs',
+    '6+': '≥6 Backlogs'
+  };
+
+  titleEl.textContent = `${labelMap[bucketKey] || bucketKey} — ${ids.length} Student(s)`;
+  listEl.innerHTML = '';
+
+  if (!ids.length) {
+    listEl.innerHTML = '<span style="color:#64748b; font-size:0.9rem;">No students in this category.</span>';
+  } else {
+    const frag = document.createDocumentFragment();
+    ids.forEach(regNo => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'id-chip';
+      chip.textContent = regNo;
+      chip.title = `View ${regNo} details in Tab 3`;
+      chip.addEventListener('click', () => {
+        const inp = document.getElementById('studentLookupInput');
+        if (inp) inp.value = regNo;
+        switchMainTab('tab-student');
+        lookupStudentDetails();
+      });
+      frag.appendChild(chip);
+    });
+    listEl.appendChild(frag);
+  }
+
+  panel.style.display = 'block';
+}
+
 function renderTable(rows) {
   const tbody = document.getElementById('resultsTableBody');
   if (!tbody) return;
   tbody.innerHTML = '';
 
-  const uniqueStudents = new Set();
-  let passCount = 0;
-  let otherCount = 0;
+  // Reset backlog buckets
+  backlogBuckets = { '0': [], '1': [], '2': [], '3': [], '4': [], '5': [], '6+': [] };
+
+  // Track per-student, per-course cleared status across the filtered rows
+  const studentCourseMap = new Map();
 
   if (!rows.length) {
     tbody.innerHTML =
@@ -225,9 +284,15 @@ function renderTable(rows) {
   } else {
     const frag = document.createDocumentFragment();
     rows.forEach(r => {
-      uniqueStudents.add(r.reg_no);
-      if (r.status === 'PASS') passCount++;
-      else otherCount++;
+      if (!studentCourseMap.has(r.reg_no)) {
+        studentCourseMap.set(r.reg_no, new Map());
+      }
+      const courseMap = studentCourseMap.get(r.reg_no);
+      const prev = courseMap.get(r.course_code);
+      // If passed in any matching exam, treat course as cleared
+      if (!prev || r.status === 'PASS') {
+        courseMap.set(r.course_code, r.status);
+      }
 
       const tr = document.createElement('tr');
       const badgeClass =
@@ -251,10 +316,33 @@ function renderTable(rows) {
     tbody.appendChild(frag);
   }
 
-  document.getElementById('statRecords').textContent = rows.length;
-  document.getElementById('statStudents').textContent = uniqueStudents.size;
-  document.getElementById('statPass').textContent = passCount;
-  document.getElementById('statFail').textContent = otherCount;
+  // Group each student into their active backlog bucket
+  studentCourseMap.forEach((courseMap, regNo) => {
+    let activeBacklogs = 0;
+    courseMap.forEach(status => {
+      if (status !== 'PASS') activeBacklogs++;
+    });
+
+    if (activeBacklogs === 0) backlogBuckets['0'].push(regNo);
+    else if (activeBacklogs === 1) backlogBuckets['1'].push(regNo);
+    else if (activeBacklogs === 2) backlogBuckets['2'].push(regNo);
+    else if (activeBacklogs === 3) backlogBuckets['3'].push(regNo);
+    else if (activeBacklogs === 4) backlogBuckets['4'].push(regNo);
+    else if (activeBacklogs === 5) backlogBuckets['5'].push(regNo);
+    else backlogBuckets['6+'].push(regNo);
+  });
+
+  document.getElementById('statAllPass').textContent = backlogBuckets['0'].length;
+  document.getElementById('statB1').textContent = backlogBuckets['1'].length;
+  document.getElementById('statB2').textContent = backlogBuckets['2'].length;
+  document.getElementById('statB3').textContent = backlogBuckets['3'].length;
+  document.getElementById('statB4').textContent = backlogBuckets['4'].length;
+  document.getElementById('statB5').textContent = backlogBuckets['5'].length;
+  document.getElementById('statB6Plus').textContent = backlogBuckets['6+'].length;
+
+  const panel = document.getElementById('backlogIdsPanel');
+  if (panel) panel.style.display = 'none';
+  document.querySelectorAll('#summaryGrid .stat-card').forEach(c => c.classList.remove('active-bucket'));
 }
 
 function renderStudentSemesterRows(selectedSem) {
@@ -537,6 +625,22 @@ async function processSelectedPdfs() {
 document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.main-tab').forEach(btn => {
     btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('#summaryGrid .stat-card').forEach(card => {
+    card.addEventListener('click', () => showBacklogBucket(card.dataset.bucket));
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showBacklogBucket(card.dataset.bucket);
+      }
+    });
+  });
+
+  document.getElementById('closeBacklogPanelBtn')?.addEventListener('click', () => {
+    const panel = document.getElementById('backlogIdsPanel');
+    if (panel) panel.style.display = 'none';
+    document.querySelectorAll('#summaryGrid .stat-card').forEach(c => c.classList.remove('active-bucket'));
   });
 
   document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
