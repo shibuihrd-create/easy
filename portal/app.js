@@ -349,7 +349,11 @@ function lookupStudentDetails() {
     const passAttempts = attempts.filter(a => a.status === 'PASS');
     const latestPass = passAttempts.length ? passAttempts[passAttempts.length - 1] : null;
     const latestAttempt = attempts[attempts.length - 1];
-    const chances = attempts.length;
+    const passType = latestPass ? classifyAttemptType(latestPass.exam) : '';
+    const chances =
+      latestPass && passType === 'Revaluation'
+        ? Math.max(1, attempts.length - 1)
+        : attempts.length;
 
     let finalStatus = '';
     let finalGrade = '';
@@ -362,7 +366,6 @@ function lookupStudentDetails() {
       finalGrade = latestPass.grade;
       finalExam = latestPass.exam;
 
-      const passType = classifyAttemptType(latestPass.exam);
       if (hasFailed) {
         clearedAfterFail++;
         finalStatus = 'CLEARED';
