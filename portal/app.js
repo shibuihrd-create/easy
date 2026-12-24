@@ -32,6 +32,13 @@ function getAllPdfFiles(fileList) {
   return { matched, skipped };
 }
 
+function classifyAttemptType(examName = '') {
+  const lower = examName.toLowerCase();
+  if (lower.includes('revaluation') || lower.includes('rv')) return 'Revaluation';
+  if (lower.includes('(s)') || lower.includes('supple') || lower.includes('supplementary')) return 'Supplementary';
+  return 'Regular';
+}
+
 async function parseKtuPdf(file) {
   const buffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
@@ -241,7 +248,7 @@ function lookupStudentDetails() {
 
   if (!regNo) {
     panel.style.display = 'none';
-    setStatus('studentLookupStatus', 'Please enter a valid KTU ID (e.g., ADR22EC003).', true);
+    setStatus('studentLookupStatus', 'Please enter a valid KTU ID (e.g., ADR24EC012).', true);
     return;
   }
 
@@ -253,28 +260,81 @@ function lookupStudentDetails() {
     return;
   }
 
-  // Group by course_code to calculate unique courses, passed, and active backlogs
-  const courseStatusMap = new Map();
+  // Group all attempts by course_code
+  const courseAttemptsMap = new Map();
   studentRecords.forEach(r => {
-    const existing = courseStatusMap.get(r.course_code);
-    // If passed in any loaded exam, treat the course as cleared
-    if (!existing || r.status === 'PASS') {
-      courseStatusMap.set(r.course_code, r.status);
+    if (!courseAttemptsMap.has(r.course_code)) {
+      courseAttemptsMap.set(r.course_code, []);
     }
+    courseAttemptsMap.get(r.course_code).push(r);
   });
 
-  const totalCourses = courseStatusMap.size;
+  const totalCourses = courseAttemptsMap.size;
   let passedCourses = 0;
   let backlogs = 0;
-  courseStatusMap.forEach(status => {
-    if (status === 'PASS') passedCourses++;
-    else backlogs++;
+  let clearedAfterFail = 0;
+
+  // Build consolidated rows per course
+  const consolidatedRows = [];
+  courseAttemptsMap.forEach((attempts, courseCode) => {
+    const hasFailed = attempts.some(a => a.status !== 'PASS');
+    const passAttempts = attempts.filter(a => a.status === 'PASS');
+    const latestPass = passAttempts.length ? passAttempts[passAttempts.length - 1] : null;
+    const latestAttempt = attempts[attempts.length - 1];
+
+    let finalStatus = '';
+    let finalGrade = '';
+    let finalExam = '';
+    let remarks = '';
+    let badgeClass = 'badge-absent';
+
+    if (latestPass) {
+      passedCourses++;
+      finalGrade = latestPass.grade;
+      finalExam = latestPass.exam;
+
+      const passType = classifyAttemptType(latestPass.exam);
+      if (hasFailed) {
+        clearedAfterFail++;
+        finalStatus = 'CLEARED';
+        badgeClass = 'badge-pass';
+        const failDetail = attempts
+          .filter(a => a.status !== 'PASS')
+          .map(a => `${a.grade} (${classifyAttemptType(a.exam)})`)
+          .join(', ');
+        remarks = `Failed [${failDetail}] → Passed via ${passType}`;
+      } else {
+        finalStatus = 'PASS';
+        badgeClass = 'badge-pass';
+        remarks = passType === 'Regular' ? 'Passed in Regular' : `Passed (${passType})`;
+      }
+    } else {
+      backlogs++;
+      finalStatus = latestAttempt.status;
+      finalGrade = latestAttempt.grade;
+      finalExam = latestAttempt.exam;
+      badgeClass = latestAttempt.status === 'FAIL' ? 'badge-fail' : 'badge-absent';
+      remarks =
+        attempts.length > 1
+          ? `Active backlog (${attempts.length} attempts)`
+          : 'Active backlog';
+    }
+
+    consolidatedRows.push({
+      course_code: courseCode,
+      course_name: attempts.find(a => a.course_name)?.course_name || '',
+      exam: finalExam,
+      grade: finalGrade,
+      status: finalStatus,
+      badgeClass,
+      remarks
+    });
   });
 
   const sample = studentRecords[0];
   setStatus(
     'studentLookupStatus',
-    `${regNo} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${studentRecords.length} record(s) across loaded PDFs.`
+    `${regNo} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} course(s) cleared via Supplementary/Revaluation.`
   );
 
   document.getElementById('stuTotalCourses').textContent = totalCourses;
@@ -283,19 +343,15 @@ function lookupStudentDetails() {
 
   tbody.innerHTML = '';
   const frag = document.createDocumentFragment();
-  studentRecords.forEach(r => {
+  consolidatedRows.forEach(r => {
     const tr = document.createElement('tr');
-    const badgeClass =
-      r.status === 'PASS' ? 'badge-pass'
-      : r.status === 'FAIL' ? 'badge-fail'
-      : 'badge-absent';
-
     tr.innerHTML = `
       <td>${r.exam}</td>
       <td>${r.course_code}</td>
       <td>${r.course_name}</td>
       <td>${r.grade}</td>
-      <td class="${badgeClass}">${r.status}</td>
+      <td class="${r.badgeClass}">${r.status}</td>
+      <td>${r.remarks}</td>
     `;
     frag.appendChild(tr);
   });
