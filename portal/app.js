@@ -3,6 +3,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 let allRecords = [];
 let currentRows = [];
+let hasSearched = false;
 let studentNameMap = new Map();
 let rollListMeta = { className: '', facultyAdvisor: '' };
 let studentRollMap = new Map(); // regNo -> { rollNo, name }
@@ -205,7 +206,7 @@ async function processRollListFile() {
       `Loaded ${studentNameMap.size} student(s) from ${file.name}${metaSuffix}.`
     );
 
-    if (allRecords.length) applyFilters();
+    if (allRecords.length && hasSearched) applyFilters();
   } catch (err) {
     console.error('Failed to parse roll list:', err);
     setStatus('rollListStatus', `Failed to read roll list: ${err.message}`, true);
@@ -350,6 +351,7 @@ function populateDropdowns() {
 }
 
 function applyFilters() {
+  hasSearched = true;
   const val = id => (document.getElementById(id)?.value || '');
   const exam = val('filterExam');
   const dept = val('filterDept');
@@ -449,8 +451,13 @@ function renderTable(rows) {
   const studentCourseMap = new Map();
 
   if (!rows.length) {
+    const emptyMsg = !allRecords.length
+      ? 'No records loaded. Please load KTU result PDF(s) in Tab 1.'
+      : !hasSearched
+        ? 'Records are loaded. Select your filters and click "Search" to view results.'
+        : 'No records matching the selected filters.';
     tbody.innerHTML =
-      `<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">No records loaded or matching filters.</td></tr>`;
+      `<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">${emptyMsg}</td></tr>`;
   } else {
     const frag = document.createDocumentFragment();
     rows.forEach(r => {
@@ -802,8 +809,10 @@ async function processSelectedPdfs() {
 
   if (!files.length) {
     allRecords = [];
+    currentRows = [];
+    hasSearched = false;
     populateDropdowns();
-    applyFilters();
+    renderTable([]);
     setStatus('uploadStatus', 'No PDF files found in the selected folder.', true);
     return;
   }
@@ -839,8 +848,10 @@ async function processSelectedPdfs() {
       `No KTU register numbers/grades matched.${failMsg} Sample text: "${lastSample}"`,
       true
     );
+    currentRows = [];
+    hasSearched = false;
     populateDropdowns();
-    applyFilters();
+    renderTable([]);
     return;
   }
 
@@ -849,8 +860,14 @@ async function processSelectedPdfs() {
     'uploadStatus',
     `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
   );
+  hasSearched = false;
+  currentRows = [];
   populateDropdowns();
-  applyFilters();
+  renderTable([]);
+  setStatus(
+    'queryStatus',
+    `Loaded ${allRecords.length} record(s). Select filters (if needed) and click "Search" to display results.`
+  );
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -881,10 +898,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pdfFilesInput').value = '';
     setStatus('uploadStatus', '');
     allRecords = [];
+    currentRows = [];
+    hasSearched = false;
     studentSemesterData = new Map();
     studentSortedSemesters = [];
     populateDropdowns();
-    applyFilters();
+    renderTable([]);
+    setStatus('queryStatus', '');
 
     const panel = document.getElementById('studentDetailsPanel');
     if (panel) panel.style.display = 'none';
@@ -900,7 +920,7 @@ document.addEventListener('DOMContentLoaded', () => {
     studentRollMap = new Map();
     rollListMeta = { className: '', facultyAdvisor: '' };
     setStatus('rollListStatus', '');
-    if (allRecords.length) applyFilters();
+    if (allRecords.length && hasSearched) applyFilters();
   });
 
   document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
@@ -910,7 +930,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
-    applyFilters();
+    hasSearched = false;
+    currentRows = [];
+    renderTable([]);
+    setStatus(
+      'queryStatus',
+      allRecords.length ? 'Filters reset. Click "Search" to display results.' : ''
+    );
   });
 
   document.getElementById('getStudentDetailsBtn')?.addEventListener('click', lookupStudentDetails);
