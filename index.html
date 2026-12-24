@@ -8,91 +8,205 @@
     * { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', Arial, sans-serif;
-      max-width: 660px;
-      margin: 70px auto;
-      text-align: center;
-      padding: 0 20px;
+      margin: 0;
+      padding: 40px 20px;
       background-color: #f8fafc;
       color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
     }
-     .portal-header {
-      margin-bottom: 36px;
+
+    .container {
+      width: 100%;
+      max-width: 1020px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .portal-header {
+      text-align: center;
+      padding: 32px 24px 26px;
+      border-bottom: 1px solid #e2e8f0;
+      background-color: #ffffff;
     }
     h1 {
-      font-size: 2.6rem;
+      font-size: 2.3rem;
       font-weight: 800;
       letter-spacing: 3px;
-      margin: 0 0 12px;
+      margin: 0 0 10px;
       color: #1e3a8a;
     }
     .divider {
-      width: 120px;
+      width: 110px;
       height: 4px;
-      margin: 0 auto 16px;
+      margin: 0 auto 12px;
       border-radius: 2px;
-      background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
+      background: #1e3a8a;
     }
-    h3 {
-      font-size: 1.05rem;
+    .portal-header h3 {
+      font-size: 1rem;
       font-weight: 500;
       color: #475569;
       letter-spacing: 0.4px;
-      line-height: 1.6;
       margin: 0;
     }
-    .cap {
-      font-weight: 800;
-      font-size: 1.18rem;
-    }
-    /* Matching color palette for S-A-M-A-R-T-H */
-    .c1 { color: #e11d48; } /* S - Crimson Rose */
-    .c2 { color: #ea580c; } /* A - Sunset Orange */
-    .c3 { color: #d97706; } /* M - Amber Gold */
-    .c4 { color: #16a34a; } /* A - Emerald Green */
-    .c5 { color: #0284c7; } /* R - Ocean Blue */
-    .c6 { color: #7c3aed; } /* T - Royal Violet */
-    .c7 { color: #db2777; } /* H - Vivid Magenta */
 
-    a {
+    /* Two-pane layout */
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1fr 1.25fr;
+      min-height: 360px;
+    }
+
+    /* Left Pane: Links */
+    .left-pane {
+      padding: 32px 28px;
+      background-color: #f8fafc;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .pane-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #64748b;
+      margin: 0 0 16px;
+    }
+    .nav-link {
       display: block;
-      margin: 16px 0;
-      padding: 16px 20px;
-      background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
-      color: #fff;
+      margin-bottom: 14px;
+      padding: 16px 18px;
+      background-color: #1e3a8a;
+      color: #ffffff;
       text-decoration: none;
       border-radius: 10px;
       font-weight: 700;
-      font-size: 1.05rem;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-      box-shadow: 0 4px 14px rgba(124, 58, 237, 0.25);
-      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      font-size: 1rem;
+      box-shadow: 0 4px 10px rgba(30, 58, 138, 0.16);
+      transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     }
-    a:hover {
+    .nav-link:last-child {
+      margin-bottom: 0;
+    }
+    .nav-link span {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 400;
+      color: #dbeafe;
+      margin-top: 4px;
+    }
+    .nav-link:hover {
+      background-color: #1e40af;
       transform: translateY(-2px);
-      box-shadow: 0 6px 18px rgba(124, 58, 237, 0.35);
-      filter: brightness(1.06);
+      box-shadow: 0 6px 16px rgba(30, 58, 138, 0.24);
+    }
+
+    /* Right Pane: Site Description */
+    .right-pane {
+      padding: 32px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .right-pane h2 {
+      margin: 0 0 12px;
+      font-size: 1.4rem;
+      color: #1e3a8a;
+      font-weight: 800;
+    }
+    .right-pane p {
+      margin: 0 0 16px;
+      font-size: 0.96rem;
+      line-height: 1.65;
+      color: #334155;
+    }
+    .feature-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .feature-list li {
+      padding: 12px 14px;
+      background-color: #f8fafc;
+      border-left: 4px solid #1e3a8a;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: #334155;
+    }
+    .feature-list strong {
+      color: #0f172a;
+    }
+
+    /* Mobile responsive stacking */
+    @media (max-width: 768px) {
+      .split-layout {
+        grid-template-columns: 1fr;
+      }
+      .left-pane {
+        border-right: none;
+        border-bottom: 1px solid #e2e8f0;
+      }
     }
   </style>
 </head>
 <body>
-  <div class="portal-header">
-    <h1>
-      KTU 
-      <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
-    </h1>
-    <div class="divider"></div>
-    <h3>
-      <span class="cap c1">S</span>tudent 
-      <span class="cap c2">A</span>cademic 
-      <span class="cap c3">M</span>onitoring 
-      <span class="cap c4">A</span>nd 
-      <span class="cap c5">R</span>esult 
-      <span class="cap c6">T</span>racking 
-      <span class="cap c7">H</span>ub
-    </h3>
+  <div class="container">
+    <div class="portal-header">
+      <h1>KTU SAMARTH</h1>
+      <div class="divider"></div>
+      <h3>Student Academic Monitoring And Result Tracking Hub</h3>
+    </div>
+
+    <div class="split-layout">
+      <!-- Left Pane: Navigation Links -->
+      <div class="left-pane">
+        <p class="pane-label">Portal Modules</p>
+        <a href="./ktu/" class="nav-link">
+          KTU Grade &amp; Performance Tracker
+          <span>Single Exam Analysis</span>
+        </a>
+        <a href="./portal/" class="nav-link">
+          Academic Portal
+          <span>Multiple Exams Analysis</span>
+        </a>
+        <a href="./exam/" class="nav-link">
+          Exam Seating Allocation
+          <span>Hall &amp; Seat Management</span>
+        </a>
+      </div>
+
+      <!-- Right Pane: Site Description -->
+      <div class="right-pane">
+        <h2>About This Portal</h2>
+        <p>
+          <strong>KTU SAMARTH</strong> is a unified academic analysis and examination utility designed for APJ Abdul Kalam Technological University (KTU) institutions. It streamlines result processing, performance tracking, and exam hall logistics in one place.
+        </p>
+        <ul class="feature-list">
+          <li>
+            <strong>Single Exam Analysis:</strong> Upload KTU result PDFs to generate department, class, faculty, and student-wise grade reports with SGPA calculations and Excel/PDF exports.
+          </li>
+          <li>
+            <strong>Multiple Exams Analysis:</strong> Track student and cohort performance across multiple semesters and examinations from a central dashboard.
+          </li>
+          <li>
+            <strong>Exam Seating Allocation:</strong> Organize exam halls and automate student seating arrangements quickly and accurately.
+          </li>
+        </ul>
+      </div>
+    </div>
   </div>
-  <a href="./ktu/">KTU Grade &amp; Performance Tracker(Single Exam Analysis)</a>
-  <a href="./portal/">Academic Portal(Multiple Exams Analysis)</a>
-  <a href="./exam/">Exam Seating Allocation</a>
 </body>
 </html>
