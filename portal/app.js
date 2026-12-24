@@ -51,8 +51,10 @@ async function parseKtuPdf(file) {
     fullText += ' ' + pageText;
   }
 
-  // Normalize whitespace, remove "*TBP -To Be Published Soon", & fix split parentheses/pluses like "( A + )" -> "(A+)"
+  // Normalize whitespace, remove "*TBP -To Be Published Soon" & "(No change)"
   const tbpRegex = /\*?\s*TBP\s*[-–—]?\s*To\s+Be\s+Published\s+Soon/gi;
+  const noChangeRegex = /\(\s*No\s+change\s*\)/gi;
+
   const cleanP1 = page1Text
     .replace(tbpRegex, ' ')
     .replace(/\s+/g, ' ')
@@ -63,11 +65,12 @@ async function parseKtuPdf(file) {
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
     .replace(/([A-Z])\s*\+/g, '$1+')
+    .replace(noChangeRegex, '')
     .trim();
 
-  // 1. Auto-detect Exam Name
+  // 1. Auto-detect Exam Name (including "Revaluation Result-" prefix if present)
   const examMatch = cleanP1.match(
-    /(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8][^.]*?\d{4}(?:\s*\([^)]+\))*/i
+    /(?:Revaluation\s+Result\s*[-–—]?\s*)?(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8][^.]*?\d{4}(?:\s*\([^)]+\))*/i
   );
   const examName = examMatch
     ? examMatch[0].trim()
