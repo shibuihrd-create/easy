@@ -19,16 +19,21 @@ function getMatchingResultPdfs(fileList) {
   for (const f of all) {
     const lowerName = f.name.toLowerCase();
     const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    if (isPdf && lowerName.startsWith('result')) {
+    const relPath = f.webkitRelativePath || f.name;
+    // Only include files directly inside the selected folder ("FolderName/result_S8.pdf")
+    const isTopLevel = relPath.split('/').length <= 2;
+
+    if (isTopLevel && isPdf && lowerName.startsWith('result')) {
       matched.push(f);
     } else if (isPdf) {
-      skipped.push(f.name);
+      skipped.push(relPath);
     }
   }
 
   console.log(
-    `Folder scan: ${all.length} total files, ${matched.length} matched "result*.pdf", ${skipped.length} other PDF(s) skipped.`
+    `Folder scan: ${all.length} total files, ${matched.length} top-level "result*.pdf" matched, ${skipped.length} other PDF(s) skipped.`
   );
+  if (skipped.length) console.log('Skipped PDFs:', skipped.slice(0, 10));
   return { matched, skipped };
 }
 
@@ -239,7 +244,7 @@ async function processSelectedPdfs() {
       : '';
     setStatus(
       'uploadStatus',
-      `No PDF files starting with "result" found in the selected folder.${skippedInfo}`,
+      `No top-level PDF files starting with "result" found in the selected folder.${skippedInfo}`,
       true
     );
     return;
