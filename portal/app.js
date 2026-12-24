@@ -11,7 +11,7 @@ function setStatus(id, msg, isError = false) {
   el.style.color = isError ? '#b91c1c' : '#1e3a8a';
 }
 
-function getMatchingResultPdfs(fileList) {
+function getAllPdfFiles(fileList) {
   const all = Array.from(fileList || []);
   const matched = [];
   const skipped = [];
@@ -19,21 +19,16 @@ function getMatchingResultPdfs(fileList) {
   for (const f of all) {
     const lowerName = f.name.toLowerCase();
     const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    const relPath = f.webkitRelativePath || f.name;
-    // Only include files directly inside the selected folder ("FolderName/result_S8.pdf")
-    const isTopLevel = relPath.split('/').length <= 2;
-
-    if (isTopLevel && isPdf && lowerName.startsWith('result')) {
+    if (isPdf) {
       matched.push(f);
-    } else if (isPdf) {
-      skipped.push(relPath);
+    } else {
+      skipped.push(f.webkitRelativePath || f.name);
     }
   }
 
   console.log(
-    `Folder scan: ${all.length} total files, ${matched.length} top-level "result*.pdf" matched, ${skipped.length} other PDF(s) skipped.`
+    `Folder scan: ${all.length} total files, ${matched.length} PDF(s) found, ${skipped.length} non-PDF file(s) skipped.`
   );
-  if (skipped.length) console.log('Skipped PDFs:', skipped.slice(0, 10));
   return { matched, skipped };
 }
 
@@ -317,24 +312,17 @@ async function processSelectedPdfs() {
     return;
   }
 
-  const { matched: files, skipped } = getMatchingResultPdfs(allFiles);
+  const { matched: files } = getAllPdfFiles(allFiles);
 
   if (!files.length) {
     allRecords = [];
     populateDropdowns();
     applyFilters();
-    const skippedInfo = skipped.length
-      ? ` Skipped ${skipped.length} other PDF(s) such as: ${skipped.slice(0, 3).join(', ')}.`
-      : '';
-    setStatus(
-      'uploadStatus',
-      `No top-level PDF files starting with "result" found in the selected folder.${skippedInfo}`,
-      true
-    );
+    setStatus('uploadStatus', 'No PDF files found in the selected folder.', true);
     return;
   }
 
-  setStatus('uploadStatus', `Reading ${files.length} "result*.pdf" file(s)... please wait.`);
+  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
 
   allRecords = [];
   const examNames = new Set();
