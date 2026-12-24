@@ -11,6 +11,14 @@ function setStatus(id, msg, isError = false) {
   el.style.color = isError ? '#b91c1c' : '#1e3a8a';
 }
 
+function getMatchingResultPdfs(fileList) {
+  return Array.from(fileList || []).filter(f => {
+    const lowerName = f.name.toLowerCase();
+    const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
+    return isPdf && lowerName.startsWith('result');
+  });
+}
+
 async function parseKtuPdf(file) {
   const buffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
@@ -191,14 +199,28 @@ function renderTable(rows) {
 
 async function processSelectedPdfs() {
   const input = document.getElementById('pdfFilesInput');
-  const files = input?.files;
+  const allFiles = input?.files;
 
-  if (!files || !files.length) {
-    setStatus('uploadStatus', 'Please select one or more KTU result PDF files first.', true);
+  if (!allFiles || !allFiles.length) {
+    setStatus('uploadStatus', 'Please select a folder containing KTU result PDF files first.', true);
     return;
   }
 
-  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
+  const files = getMatchingResultPdfs(allFiles);
+
+  if (!files.length) {
+    allRecords = [];
+    populateDropdowns();
+    applyFilters();
+    setStatus(
+      'uploadStatus',
+      'No PDF files starting with "result" found in the selected folder.',
+      true
+    );
+    return;
+  }
+
+  setStatus('uploadStatus', `Reading ${files.length} "result*.pdf" file(s)... please wait.`);
 
   try {
     allRecords = [];
@@ -223,7 +245,10 @@ async function processSelectedPdfs() {
       return;
     }
 
-    setStatus('uploadStatus', `Loaded ${allRecords.length} course records from: ${examNames.join(', ')}`);
+    setStatus(
+      'uploadStatus',
+      `Loaded ${allRecords.length} course records from ${files.length} file(s): ${examNames.join(', ')}`
+    );
     populateDropdowns();
     applyFilters();
   } catch (err) {
@@ -233,7 +258,7 @@ async function processSelectedPdfs() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  // Auto-parse immediately when files are chosen OR when clicking Generate Report
+  // Auto-parse immediately when a folder is chosen OR when clicking Generate Report
   document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
   document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
 
