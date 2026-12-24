@@ -10,6 +10,35 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    .sem-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 14px 0 12px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 8px;
+    }
+    .sem-tab {
+      padding: 7px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sem-tab:hover {
+      background: #e2e8f0;
+    }
+    .sem-tab.active {
+      background: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
+  </style>
 </head>
 <body>
   <div class="container">
@@ -159,6 +188,8 @@
             </div>
           </div>
 
+          <div id="studentSemTabs" class="sem-tabs" role="tablist" aria-label="Semester tabs"></div>
+
           <div class="table-wrap" style="border:1px solid #e2e8f0; border-radius:10px;">
             <table>
               <thead>
@@ -228,6 +259,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
