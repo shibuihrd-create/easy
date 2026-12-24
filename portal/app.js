@@ -417,7 +417,7 @@ function showBacklogBucket(bucketKey) {
 
       const subjects = studentBacklogSubjects.get(regNo) || [];
       const subjectsHtml = subjects.length
-        ? `<span class="chip-subjects">Backlogs: ${subjects.join(', ')}</span>`
+        ? `<span class="chip-subjects">| Backlogs: ${subjects.join(', ')}</span>`
         : '';
 
       chip.innerHTML = `<span class="chip-student">${studentLabel}</span>${subjectsHtml}`;
