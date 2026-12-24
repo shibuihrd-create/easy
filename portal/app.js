@@ -17,6 +17,7 @@ let backlogBuckets = {
   '5': [],
   '6+': []
 };
+let studentBacklogSubjects = new Map(); // regNo -> ["CODE1 (Grade)", ...]
 
 function switchMainTab(tabId) {
   document.querySelectorAll('.main-tab').forEach(btn => {
@@ -408,10 +409,18 @@ function showBacklogBucket(bucketKey) {
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'id-chip';
+
       const info = studentRollMap.get(regNo);
-      chip.textContent = info
+      const studentLabel = info
         ? `${info.rollNo ? `#${info.rollNo} · ` : ''}${regNo} — ${info.name}`
         : regNo;
+
+      const subjects = studentBacklogSubjects.get(regNo) || [];
+      const subjectsHtml = subjects.length
+        ? `<span class="chip-subjects">Backlogs: ${subjects.join(', ')}</span>`
+        : '';
+
+      chip.innerHTML = `<span class="chip-student">${studentLabel}</span>${subjectsHtml}`;
       chip.title = `View ${(info && info.name) || regNo} details in Tab 3`;
       chip.addEventListener('click', () => {
         const inp = document.getElementById('studentLookupInput');
@@ -432,10 +441,11 @@ function renderTable(rows) {
   if (!tbody) return;
   tbody.innerHTML = '';
 
-  // Reset backlog buckets
+  // Reset backlog buckets & subject map
   backlogBuckets = { '0': [], '1': [], '2': [], '3': [], '4': [], '5': [], '6+': [] };
+  studentBacklogSubjects = new Map();
 
-  // Track per-student, per-course cleared status across the filtered rows
+  // Track per-student, per-course cleared status & latest grade across filtered rows
   const studentCourseMap = new Map();
 
   if (!rows.length) {
@@ -451,7 +461,7 @@ function renderTable(rows) {
       const prev = courseMap.get(r.course_code);
       // If passed in any matching exam, treat course as cleared
       if (!prev || r.status === 'PASS') {
-        courseMap.set(r.course_code, r.status);
+        courseMap.set(r.course_code, { status: r.status, grade: r.grade });
       }
 
       const tr = document.createElement('tr');
@@ -476,12 +486,18 @@ function renderTable(rows) {
     tbody.appendChild(frag);
   }
 
-  // Group each student into their active backlog bucket
+  // Group each student into their active backlog bucket and record backlog subjects
   studentCourseMap.forEach((courseMap, regNo) => {
-    let activeBacklogs = 0;
-    courseMap.forEach(status => {
-      if (status !== 'PASS') activeBacklogs++;
+    const backlogList = [];
+    courseMap.forEach((entry, courseCode) => {
+      if (entry.status !== 'PASS') {
+        backlogList.push(`${courseCode} (${entry.grade})`);
+      }
     });
+
+    backlogList.sort();
+    studentBacklogSubjects.set(regNo, backlogList);
+    const activeBacklogs = backlogList.length;
 
     if (activeBacklogs === 0) backlogBuckets['0'].push(regNo);
     else if (activeBacklogs === 1) backlogBuckets['1'].push(regNo);
