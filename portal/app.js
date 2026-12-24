@@ -224,6 +224,82 @@ function renderTable(rows) {
   document.getElementById('statFail').textContent = otherCount;
 }
 
+function lookupStudentDetails() {
+  const inputEl = document.getElementById('studentLookupInput');
+  const panel = document.getElementById('studentDetailsPanel');
+  const tbody = document.getElementById('studentDetailsTableBody');
+  const regNo = (inputEl?.value || '').trim().toUpperCase();
+
+  if (!allRecords.length) {
+    panel.style.display = 'none';
+    setStatus('studentLookupStatus', 'Please load a folder of result PDFs first.', true);
+    return;
+  }
+
+  if (!regNo) {
+    panel.style.display = 'none';
+    setStatus('studentLookupStatus', 'Please enter a valid KTU ID (e.g., ADR22EC003).', true);
+    return;
+  }
+
+  const studentRecords = allRecords.filter(r => r.reg_no === regNo);
+
+  if (!studentRecords.length) {
+    panel.style.display = 'none';
+    setStatus('studentLookupStatus', `No records found for "${regNo}".`, true);
+    return;
+  }
+
+  // Group by course_code to calculate unique courses, passed, and active backlogs
+  const courseStatusMap = new Map();
+  studentRecords.forEach(r => {
+    const existing = courseStatusMap.get(r.course_code);
+    // If passed in any loaded exam, treat the course as cleared
+    if (!existing || r.status === 'PASS') {
+      courseStatusMap.set(r.course_code, r.status);
+    }
+  });
+
+  const totalCourses = courseStatusMap.size;
+  let passedCourses = 0;
+  let backlogs = 0;
+  courseStatusMap.forEach(status => {
+    if (status === 'PASS') passedCourses++;
+    else backlogs++;
+  });
+
+  const sample = studentRecords[0];
+  setStatus(
+    'studentLookupStatus',
+    `${regNo} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${studentRecords.length} record(s) across loaded PDFs.`
+  );
+
+  document.getElementById('stuTotalCourses').textContent = totalCourses;
+  document.getElementById('stuPassedCourses').textContent = passedCourses;
+  document.getElementById('stuBacklogs').textContent = backlogs;
+
+  tbody.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  studentRecords.forEach(r => {
+    const tr = document.createElement('tr');
+    const badgeClass =
+      r.status === 'PASS' ? 'badge-pass'
+      : r.status === 'FAIL' ? 'badge-fail'
+      : 'badge-absent';
+
+    tr.innerHTML = `
+      <td>${r.exam}</td>
+      <td>${r.course_code}</td>
+      <td>${r.course_name}</td>
+      <td>${r.grade}</td>
+      <td class="${badgeClass}">${r.status}</td>
+    `;
+    frag.appendChild(tr);
+  });
+  tbody.appendChild(frag);
+  panel.style.display = 'block';
+}
+
 async function processSelectedPdfs() {
   const input = document.getElementById('pdfFilesInput');
   const allFiles = input?.files;
@@ -305,6 +381,10 @@ document.addEventListener('DOMContentLoaded', () => {
     allRecords = [];
     populateDropdowns();
     applyFilters();
+
+    const panel = document.getElementById('studentDetailsPanel');
+    if (panel) panel.style.display = 'none';
+    setStatus('studentLookupStatus', '');
   });
 
   document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
@@ -315,6 +395,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (el) el.value = '';
       });
     applyFilters();
+  });
+
+  document.getElementById('getStudentDetailsBtn')?.addEventListener('click', lookupStudentDetails);
+  document.getElementById('studentLookupInput')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') lookupStudentDetails();
+  });
+  document.getElementById('clearStudentLookupBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('studentLookupInput');
+    if (inp) inp.value = '';
+    const panel = document.getElementById('studentDetailsPanel');
+    if (panel) panel.style.display = 'none';
+    setStatus('studentLookupStatus', '');
   });
 
   document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
