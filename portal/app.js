@@ -58,14 +58,18 @@ function getAllPdfFiles(fileList) {
 }
 
 function saveStudentDetail(regNoRaw, nameRaw, rollNoRaw = '') {
-  const regNo = String(regNoRaw || '').trim().toUpperCase();
+  const regText = String(regNoRaw || '').toUpperCase().replace(/\s+/g, '');
+  const regMatch = regText.match(/(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})/);
   const name = String(nameRaw || '').replace(/\s+/g, ' ').trim();
   const rollNo = String(rollNoRaw || '').trim();
 
-  if (/^L?[A-Z]{3}\d{2}[A-Z]{2}\d{3}$/.test(regNo) && name && name.length >= 2) {
+  if (regMatch && name && name.length >= 2) {
+    const regNo = regMatch[1];
     studentNameMap.set(regNo, name);
     studentRollMap.set(regNo, { rollNo, name });
+    return true;
   }
+  return false;
 }
 
 async function processRollListFile() {
@@ -93,9 +97,9 @@ async function processRollListFile() {
         fullText += ' ' + content.items.map(item => item.str).join(' ');
       }
       const cleanText = fullText.replace(/\s+/g, ' ').trim();
-
-      const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
+      const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/gi;
       const matches = [...cleanText.matchAll(regRegex)];
+
       for (let i = 0; i < matches.length; i++) {
         const regNo = matches[i][1].toUpperCase();
         const start = matches[i].index + regNo.length;
@@ -107,10 +111,11 @@ async function processRollListFile() {
         }
       }
     } else {
-      // Excel (.xlsx, .xls) or CSV matching:
-      // Row 1: Class Name | <value>
-      // Row 2: Faculty Advisor | <value>
-      // Row 3: Roll No | Uni Reg No | Name
+      if (typeof XLSX === 'undefined') {
+        setStatus('rollListStatus', 'XLSX library failed to load. Check internet connection.', true);
+        return;
+      }
+
       const buffer = await file.arrayBuffer();
       const wb = XLSX.read(buffer, { type: 'array' });
 
@@ -121,46 +126,43 @@ async function processRollListFile() {
         let nameCol = -1;
 
         rows.forEach(row => {
-          const cells = row.map(c => String(c || '').trim());
-          const firstCellLower = (cells[0] || '').toLowerCase();
+          const cells = row.map(c => String(c ?? '').replace(/\s+/g, ' ').trim());
+          if (!cells.some(Boolean)) return;
 
-          // 1. Extract metadata rows (Class Name, Faculty Advisor)
-          if (firstCellLower.includes('class name') && cells[1]) {
+          const rowJoinedLower = cells.join(' ').toLowerCase();
+
+          // 1. Metadata rows
+          if (rowJoinedLower.includes('class name') && cells[1] && !/uni\s*reg/i.test(cells[1])) {
             rollListMeta.className = cells[1];
             return;
           }
-          if (firstCellLower.includes('faculty advisor') && cells[1]) {
+          if (rowJoinedLower.includes('faculty advisor') && cells[1]) {
             rollListMeta.facultyAdvisor = cells[1].replace(/,\s*$/, '').trim();
             return;
           }
 
-          // 2. Detect table header row (Roll No | Uni Reg No | Name)
-          const detectedRegIdx = cells.findIndex(c => /uni\s*reg|reg\s*no|ktu\s*id/i.test(c));
+          // 2. Header row detection (Roll No | Uni Reg No | Name)
+          const detectedRegIdx = cells.findIndex(c => /uni\s*reg|reg\s*no|register|ktu\s*id/i.test(c));
           const detectedNameIdx = cells.findIndex(c => /\bname\b/i.test(c));
           if (detectedRegIdx !== -1 && detectedNameIdx !== -1) {
             regCol = detectedRegIdx;
             nameCol = detectedNameIdx;
-            rollCol = cells.findIndex(c => /roll\s*no/i.test(c));
+            rollCol = cells.findIndex(c => /roll\s*no|sl\s*no/i.test(c));
             return;
           }
 
-          // 3. Extract student rows using detected columns
+          // 3. Try detected columns first
           if (regCol !== -1 && nameCol !== -1) {
-            const regMatch = (cells[regCol] || '').match(/\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/i);
-            if (regMatch) {
-              const rollNo = rollCol !== -1 ? cells[rollCol] : '';
-              saveStudentDetail(regMatch[1], cells[nameCol], rollNo);
+            const rollNo = rollCol !== -1 ? cells[rollCol] : '';
+            if (saveStudentDetail(cells[regCol], cells[nameCol], rollNo)) {
               return;
             }
           }
 
-          // 4. Fallback: scan row for any KTU ID if headers differ
-          const regIdx = cells.findIndex(c => /\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b/i.test(c));
+          // 4. Fallback: find any KTU ID anywhere in the row
+          const regIdx = cells.findIndex(c => /L?[A-Z]{3}\d{2}[A-Z]{2}\d{3}/i.test(c.replace(/\s+/g, '')));
           if (regIdx === -1) return;
-          const regMatch = cells[regIdx].match(/\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/i);
-          if (!regMatch) return;
 
-          const regNo = regMatch[1].toUpperCase();
           const rollNo = regIdx > 0 && /^\d+$/.test(cells[regIdx - 1]) ? cells[regIdx - 1] : '';
           let name = '';
           for (let j = regIdx + 1; j < cells.length; j++) {
@@ -169,13 +171,26 @@ async function processRollListFile() {
               break;
             }
           }
-          if (name) saveStudentDetail(regNo, name, rollNo);
+          if (!name && regIdx > 0 && /[A-Za-z]{2,}/.test(cells[regIdx - 1])) {
+            name = cells[regIdx - 1];
+          }
+          saveStudentDetail(cells[regIdx], name, rollNo);
         });
       });
     }
 
+    console.log('Roll List parsed:', {
+      meta: rollListMeta,
+      count: studentRollMap.size,
+      sample: [...studentRollMap.entries()].slice(0, 5)
+    });
+
     if (!studentNameMap.size) {
-      setStatus('rollListStatus', 'No KTU ID / student name pairs found in the uploaded file.', true);
+      setStatus(
+        'rollListStatus',
+        `No KTU ID / student name pairs found in "${file.name}". Open browser Console (F12) for details.`,
+        true
+      );
       return;
     }
 
