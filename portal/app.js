@@ -6,6 +6,17 @@ let currentRows = [];
 let studentSemesterData = new Map();
 let studentSortedSemesters = [];
 
+function switchMainTab(tabId) {
+  document.querySelectorAll('.main-tab').forEach(btn => {
+    const isActive = btn.dataset.tab === tabId;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+  document.querySelectorAll('.tab-panel').forEach(panel => {
+    panel.classList.toggle('active', panel.id === tabId);
+  });
+}
+
 function setStatus(id, msg, isError = false) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -524,6 +535,10 @@ async function processSelectedPdfs() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.main-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+  });
+
   document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
   document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
 
