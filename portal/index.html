@@ -336,6 +336,27 @@
           <div id="backlogIdsList" class="id-chips"></div>
         </div>
 
+        <!-- SUBJECT-WISE BACKLOG SUMMARY (SORTED HIGHEST TO LOWEST) -->
+        <section class="card" id="subjectBacklogSummaryCard" style="display:none; margin:14px 0 18px;" aria-label="Subject-wise Backlog Count">
+          <div class="card-header">
+            <h3 class="card-title" style="font-size:1rem; margin:0;">Subject-wise Backlog Count</h3>
+            <span class="card-hint">Sorted by number of students with active backlogs (highest first)</span>
+          </div>
+          <div class="table-wrap" style="margin-top:10px; border:1px solid #e2e8f0; border-radius:8px; max-height:280px; overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:60px;">#</th>
+                  <th>Subject Code</th>
+                  <th>Subject Name</th>
+                  <th style="text-align:center; width:160px;">Backlog Students</th>
+                </tr>
+              </thead>
+              <tbody id="subjectBacklogSummaryBody"></tbody>
+            </table>
+          </div>
+        </section>
+
         <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
 
         <!-- RESULTS TABLE -->
@@ -426,6 +447,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
