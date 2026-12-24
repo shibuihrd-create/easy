@@ -12,11 +12,23 @@ function setStatus(id, msg, isError = false) {
 }
 
 function getMatchingResultPdfs(fileList) {
-  return Array.from(fileList || []).filter(f => {
+  const all = Array.from(fileList || []);
+  const matched = [];
+  const skipped = [];
+
+  for (const f of all) {
     const lowerName = f.name.toLowerCase();
     const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    return isPdf && lowerName.startsWith('result');
-  });
+    if (isPdf && lowerName.startsWith('result')) {
+      matched.push(f);
+    } else if (isPdf) {
+      skipped.push(f.name);
+    }
+  }
+
+  console.log(`Folder scan: ${all.length} total files, ${matched.length} matched "result*.pdf", ${skipped.length} other PDFs skipped.`);
+  if (skipped.length) console.log('Skipped PDFs:', skipped.slice(0, 10));
+  return { matched, skipped };
 }
 
 async function parseKtuPdf(file) {
@@ -33,7 +45,6 @@ async function parseKtuPdf(file) {
     fullText += ' ' + pageText;
   }
 
-  // Normalize whitespace & fix split parentheses/pluses like "( A + )" -> "(A+)"
   const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
   const cleanAll = fullText
     .replace(/\s+/g, ' ')
@@ -215,15 +226,18 @@ async function processSelectedPdfs() {
     return;
   }
 
-  const files = getMatchingResultPdfs(allFiles);
+  const { matched: files, skipped } = getMatchingResultPdfs(allFiles);
 
   if (!files.length) {
     allRecords = [];
     populateDropdowns();
     applyFilters();
+    const skippedInfo = skipped.length
+      ? ` Found ${skipped.length} other PDF(s) such as: ${skipped.slice(0, 3).join(', ')}.`
+      : '';
     setStatus(
       'uploadStatus',
-      'No PDF files starting with "result" found in the selected folder.',
+      `No PDF files starting with "result" found in the selected folder.${skippedInfo}`,
       true
     );
     return;
@@ -249,14 +263,15 @@ async function processSelectedPdfs() {
       if (parsed.records.length) examNames.add(parsed.examName);
     } catch (err) {
       console.error(`Failed to parse ${file.name}:`, err);
-      failedFiles.push(file.name);
+      failedFiles.push(`${file.name} (${err.message})`);
     }
   }
 
   if (!allRecords.length) {
+    const failMsg = failedFiles.length ? ` Errors: ${failedFiles.join('; ')}` : '';
     setStatus(
       'uploadStatus',
-      `No KTU register numbers/grades matched. Sample PDF text read: "${lastSample}"`,
+      `No KTU register numbers/grades matched.${failMsg} Sample text: "${lastSample}"`,
       true
     );
     populateDropdowns();
@@ -264,7 +279,7 @@ async function processSelectedPdfs() {
     return;
   }
 
-  const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed to read)` : '';
+  const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
   setStatus(
     'uploadStatus',
     `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
