@@ -167,7 +167,7 @@
         </button>
       </div>
 
-      <!-- TAB 1: LOAD PDF(s) FROM FOLDER -->
+      <!-- TAB 1: LOAD PDF(s) FROM FOLDER & OPTIONAL ROLL LIST -->
       <div id="tab-load" class="tab-panel active" role="tabpanel">
         <section class="card" aria-label="Load KTU Result PDFs">
           <div class="card-header">
@@ -194,6 +194,30 @@
           </div>
 
           <p id="uploadStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="card" aria-label="Load Student Roll List" style="margin-top:16px;">
+          <div class="card-header">
+            <h2 class="card-title">Optional: Load Student Roll List</h2>
+            <span class="card-hint">Upload Excel (.xlsx/.xls), CSV, or PDF containing KTU ID and Student Name</span>
+          </div>
+
+          <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
+            <label for="rollListInput" style="flex:1; min-width:260px;">
+              Select Roll List file (.xlsx, .xls, .csv, or .pdf)
+              <input
+                type="file"
+                id="rollListInput"
+                accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+              >
+            </label>
+            <div class="action-group" style="align-self:flex-end;">
+              <button type="button" id="loadRollListBtn" class="btn btn-primary">Load Roll List</button>
+              <button type="button" id="clearRollListBtn" class="btn btn-secondary">Clear Roll List</button>
+            </div>
+          </div>
+
+          <p id="rollListStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
         </section>
       </div>
 
@@ -382,6 +406,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=10"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
