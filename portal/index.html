@@ -76,6 +76,51 @@
       color: #ea580c;
       font-weight: 600;
     }
+    .stat-card.clickable {
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .stat-card.clickable:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+    }
+    .stat-card.active-bucket {
+      outline: 2px solid #1e3a8a;
+      outline-offset: 2px;
+    }
+    .bucket-panel {
+      margin: 14px 0 18px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+    }
+    .bucket-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .id-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .id-chip {
+      padding: 5px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #1e3a8a;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .id-chip:hover {
+      background: #1e3a8a;
+      color: #ffffff;
+      border-color: #1e3a8a;
+    }
   </style>
 </head>
 <body>
@@ -152,7 +197,7 @@
         </section>
       </div>
 
-      <!-- TAB 2: FILTER, SUMMARY & EXPORT -->
+      <!-- TAB 2: FILTER, BACKLOG DISTRIBUTION & EXPORT -->
       <div id="tab-filter" class="tab-panel" role="tabpanel">
         <section class="card filter-card" aria-label="Filter Results">
           <div class="card-header">
@@ -206,25 +251,46 @@
           </div>
         </section>
 
-        <!-- SUMMARY KPI CARDS -->
-        <section class="summary-grid" id="summaryGrid" aria-label="Result Summary">
-          <div class="stat-card stat-blue">
-            <span class="stat-value" id="statRecords">0</span>
-            <small class="stat-label">Course Records</small>
+        <!-- BACKLOG DISTRIBUTION KPI CARDS -->
+        <section class="summary-grid" id="summaryGrid" aria-label="Student Backlog Summary" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
+          <div class="stat-card stat-green clickable" data-bucket="0" role="button" tabindex="0">
+            <span class="stat-value" id="statAllPass">0</span>
+            <small class="stat-label">All Pass</small>
           </div>
-          <div class="stat-card stat-violet">
-            <span class="stat-value" id="statStudents">0</span>
-            <small class="stat-label">Unique Students</small>
+          <div class="stat-card stat-blue clickable" data-bucket="1" role="button" tabindex="0">
+            <span class="stat-value" id="statB1">0</span>
+            <small class="stat-label">1 Backlog</small>
           </div>
-          <div class="stat-card stat-green">
-            <span class="stat-value" id="statPass">0</span>
-            <small class="stat-label">Passed</small>
+          <div class="stat-card stat-blue clickable" data-bucket="2" role="button" tabindex="0">
+            <span class="stat-value" id="statB2">0</span>
+            <small class="stat-label">2 Backlogs</small>
           </div>
-          <div class="stat-card stat-red">
-            <span class="stat-value" id="statFail">0</span>
-            <small class="stat-label">Failed / AB / WH</small>
+          <div class="stat-card stat-violet clickable" data-bucket="3" role="button" tabindex="0">
+            <span class="stat-value" id="statB3">0</span>
+            <small class="stat-label">3 Backlogs</small>
+          </div>
+          <div class="stat-card stat-violet clickable" data-bucket="4" role="button" tabindex="0">
+            <span class="stat-value" id="statB4">0</span>
+            <small class="stat-label">4 Backlogs</small>
+          </div>
+          <div class="stat-card stat-red clickable" data-bucket="5" role="button" tabindex="0">
+            <span class="stat-value" id="statB5">0</span>
+            <small class="stat-label">5 Backlogs</small>
+          </div>
+          <div class="stat-card stat-red clickable" data-bucket="6+" role="button" tabindex="0">
+            <span class="stat-value" id="statB6Plus">0</span>
+            <small class="stat-label">&ge;6 Backlogs</small>
           </div>
         </section>
+
+        <!-- LIST OF KTU IDs FOR SELECTED BACKLOG CARD -->
+        <div id="backlogIdsPanel" class="bucket-panel" style="display:none;">
+          <div class="bucket-header">
+            <strong id="backlogIdsTitle">Students</strong>
+            <button type="button" id="closeBacklogPanelBtn" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Close</button>
+          </div>
+          <div id="backlogIdsList" class="id-chips"></div>
+        </div>
 
         <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
 
@@ -316,6 +382,6 @@
     </footer>
   </div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
