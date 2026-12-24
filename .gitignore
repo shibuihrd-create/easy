@@ -3,3 +3,7 @@ uploads/
 *.db
 *.db-shm
 *.db-wal
+node_modules/
+*.db-shm
+*.db-wal
+uploads/*
