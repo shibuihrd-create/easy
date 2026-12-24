@@ -51,9 +51,14 @@ async function parseKtuPdf(file) {
     fullText += ' ' + pageText;
   }
 
-  // Normalize whitespace & fix split parentheses/pluses like "( A + )" -> "(A+)"
-  const cleanP1 = page1Text.replace(/\s+/g, ' ').trim();
+  // Normalize whitespace, remove "*TBP -To Be Published Soon", & fix split parentheses/pluses like "( A + )" -> "(A+)"
+  const tbpRegex = /\*?\s*TBP\s*[-–—]?\s*To\s+Be\s+Published\s+Soon/gi;
+  const cleanP1 = page1Text
+    .replace(tbpRegex, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const cleanAll = fullText
+    .replace(tbpRegex, ' ')
     .replace(/\s+/g, ' ')
     .replace(/\(\s+/g, '(')
     .replace(/\s+\)/g, ')')
