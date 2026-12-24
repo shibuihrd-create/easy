@@ -3,6 +3,8 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 let allRecords = [];
 let currentRows = [];
+let studentSemesterData = new Map();
+let studentSortedSemesters = [];
 
 function setStatus(id, msg, isError = false) {
   const el = document.getElementById(id);
@@ -244,10 +246,61 @@ function renderTable(rows) {
   document.getElementById('statFail').textContent = otherCount;
 }
 
+function renderStudentSemesterRows(selectedSem) {
+  const tbody = document.getElementById('studentDetailsTableBody');
+  const tabsEl = document.getElementById('studentSemTabs');
+  if (!tbody || !tabsEl) return;
+
+  // Highlight active tab
+  tabsEl.querySelectorAll('.sem-tab').forEach(btn => {
+    const isActive = btn.dataset.sem === selectedSem;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
+  tbody.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  const semsToShow = selectedSem === 'ALL' ? studentSortedSemesters : [selectedSem];
+
+  semsToShow.forEach(sem => {
+    const courses = studentSemesterData.get(sem) || [];
+    if (!courses.length) return;
+
+    if (selectedSem === 'ALL') {
+      const headerTr = document.createElement('tr');
+      headerTr.innerHTML = `
+        <td colspan="7" style="background:#f1f5f9; color:#0f172a; font-weight:700; padding:10px 12px;">
+          ${sem === 'Other' ? 'Other / Unclassified' : `Semester ${sem.slice(1)} (${sem})`}
+        </td>
+      `;
+      frag.appendChild(headerTr);
+    }
+
+    courses
+      .slice()
+      .sort((a, b) => a.course_code.localeCompare(b.course_code))
+      .forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.exam}</td>
+          <td>${r.course_code}</td>
+          <td>${r.course_name}</td>
+          <td>${r.grade}</td>
+          <td style="text-align:center; font-weight:600;">${r.chances}</td>
+          <td class="${r.badgeClass}">${r.status}</td>
+          <td>${r.remarks}</td>
+        `;
+        frag.appendChild(tr);
+      });
+  });
+
+  tbody.appendChild(frag);
+}
+
 function lookupStudentDetails() {
   const inputEl = document.getElementById('studentLookupInput');
   const panel = document.getElementById('studentDetailsPanel');
-  const tbody = document.getElementById('studentDetailsTableBody');
+  const tabsEl = document.getElementById('studentSemTabs');
   const regNo = (inputEl?.value || '').trim().toUpperCase();
 
   if (!allRecords.length) {
@@ -285,10 +338,9 @@ function lookupStudentDetails() {
   let clearedAfterFail = 0;
 
   // Build consolidated rows grouped by earliest semester (S1, S2, ...)
-  const semesterMap = new Map();
+  studentSemesterData = new Map();
 
   courseAttemptsMap.forEach((attempts, courseCode) => {
-    // Determine course semester from its attempts (smallest S1-S8 wins)
     const semesters = attempts.map(a => extractSemester(a.exam));
     semesters.sort((a, b) => getSemesterOrder(a) - getSemesterOrder(b));
     const semester = semesters[0];
@@ -337,10 +389,10 @@ function lookupStudentDetails() {
           : 'Active backlog (1 chance attempted)';
     }
 
-    if (!semesterMap.has(semester)) {
-      semesterMap.set(semester, []);
+    if (!studentSemesterData.has(semester)) {
+      studentSemesterData.set(semester, []);
     }
-    semesterMap.get(semester).push({
+    studentSemesterData.get(semester).push({
       course_code: courseCode,
       course_name: attempts.find(a => a.course_name)?.course_name || '',
       exam: finalExam,
@@ -352,7 +404,7 @@ function lookupStudentDetails() {
     });
   });
 
-  const sortedSemesters = [...semesterMap.keys()].sort(
+  studentSortedSemesters = [...studentSemesterData.keys()].sort(
     (a, b) => getSemesterOrder(a) - getSemesterOrder(b)
   );
 
@@ -366,37 +418,32 @@ function lookupStudentDetails() {
   document.getElementById('stuPassedCourses').textContent = passedCourses;
   document.getElementById('stuBacklogs').textContent = backlogs;
 
-  tbody.innerHTML = '';
-  const frag = document.createDocumentFragment();
+  // Build semester tabs (All + S1, S2, ...)
+  tabsEl.innerHTML = '';
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = 'sem-tab';
+  allBtn.dataset.sem = 'ALL';
+  allBtn.setAttribute('role', 'tab');
+  allBtn.textContent = `All (${totalCourses})`;
+  allBtn.addEventListener('click', () => renderStudentSemesterRows('ALL'));
+  tabsEl.appendChild(allBtn);
 
-  sortedSemesters.forEach(sem => {
-    // Semester group header row
-    const headerTr = document.createElement('tr');
-    headerTr.innerHTML = `
-      <td colspan="7" style="background:#f1f5f9; color:#0f172a; font-weight:700; padding:10px 12px; letter-spacing:0.02em;">
-        ${sem === 'Other' ? 'Other / Unclassified' : `Semester ${sem.slice(1)} (${sem})`}
-      </td>
-    `;
-    frag.appendChild(headerTr);
-
-    // Sort courses inside each semester alphabetically by course code
-    const courses = semesterMap.get(sem).sort((a, b) => a.course_code.localeCompare(b.course_code));
-    courses.forEach(r => {
-      const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${r.exam}</td>
-        <td>${r.course_code}</td>
-        <td>${r.course_name}</td>
-        <td>${r.grade}</td>
-        <td style="text-align:center; font-weight:600;">${r.chances}</td>
-        <td class="${r.badgeClass}">${r.status}</td>
-        <td>${r.remarks}</td>
-      `;
-      frag.appendChild(tr);
-    });
+  studentSortedSemesters.forEach(sem => {
+    const count = studentSemesterData.get(sem).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sem-tab';
+    btn.dataset.sem = sem;
+    btn.setAttribute('role', 'tab');
+    btn.textContent = sem === 'Other' ? `Other (${count})` : `Semester ${sem.slice(1)} (${count})`;
+    btn.addEventListener('click', () => renderStudentSemesterRows(sem));
+    tabsEl.appendChild(btn);
   });
 
-  tbody.appendChild(frag);
+  // Default to the first semester tab (e.g., Semester 1)
+  const initialSem = studentSortedSemesters[0] || 'ALL';
+  renderStudentSemesterRows(initialSem);
   panel.style.display = 'block';
 }
 
@@ -472,6 +519,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('pdfFilesInput').value = '';
     setStatus('uploadStatus', '');
     allRecords = [];
+    studentSemesterData = new Map();
+    studentSortedSemesters = [];
     populateDropdowns();
     applyFilters();
 
