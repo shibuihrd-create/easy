@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="KTU SAMARTH — Student Academic Monitoring And Result Tracking Hub">
+  <title>KTU SAMARTH — Instant Result Reports</title>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KTU SAMARTH — Multiple Exams Analysis</title>
@@ -148,19 +157,103 @@
 </head>
 <body>
   <div class="container">
+    <div class="top-nav">
+  <a href="../" class="back-btn">&larr; Back to Home</a>
+</div>
+    <header class="portal-header">
+      <div class="top-accent-bar" aria-hidden="true"></div>
+      <div class="header-content">
+        <div class="brand-block">
+          <h1 class="brand-title">
+            KTU
+            <span class="samarth-word">
+              <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
+            </span>
+          </h1>
+          <div class="divider" aria-hidden="true"></div>
+          <p class="brand-subtitle">
+            <span class="cap c1">S</span>tudent
+            <span class="cap c2">A</span>cademic
+            <span class="cap c3">M</span>onitoring
+            <span class="cap c4">A</span>nd
+            <span class="cap c5">R</span>esult
+            <span class="cap c6">T</span>racking
+            <span class="cap c7">H</span>ub
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- STEP 1: LOAD PDF(s) -->
+      <section class="card" aria-label="Load KTU Result PDFs">
+        <div class="card-header">
+          <h2 class="card-title">1. Load KTU Result PDF(s)</h2>
+          <span class="card-hint">Processed instantly in your browser &middot; Nothing is uploaded or stored</span>
+        </div>
     <div class="header">
       <h1>Multiple Exams Result Analysis</h1>
       <a href="../" class="back-link">&larr; Back to Portal</a>
     </div>
 
+        <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
+          <label for="pdfFilesInput" style="flex:1; min-width:260px;">Select one or more KTU Result PDF files
+            <input type="file" id="pdfFilesInput" accept="application/pdf" multiple>
+          </label>
+          <div class="action-group" style="align-self:flex-end;">
+            <button type="button" id="parseBtn" class="btn btn-primary">Generate Report</button>
+            <button type="button" id="clearDataBtn" class="btn btn-secondary">Clear</button>
+          </div>
+        </div>
+        <p id="uploadStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- STEP 2: FILTER & EXPORT -->
+      <section class="card filter-card" aria-label="Filter Results">
+        <div class="card-header">
+          <h2 class="card-title">2. Filter &amp; Export Report</h2>
+          <span class="card-hint">Filter across all loaded PDFs and download Excel or PDF</span>
+        </div>
     <div class="content">
       <div class="upload-card">
         <p>Select a folder containing KTU result PDFs (subfolders are scanned automatically) or choose individual PDF files.</p>
 
+        <div class="filter-grid">
+          <label for="filterExam">Exam
+            <select id="filterExam"><option value="">All Exams</option></select>
+          </label>
+          <label for="filterDept">Department
+            <select id="filterDept"><option value="">All Departments</option></select>
+          </label>
+          <label for="filterBatch">Batch
+            <select id="filterBatch"><option value="">All Batches</option></select>
         <div class="upload-actions">
           <label for="folderInput" class="upload-btn">
             Select Folder with Result PDFs
           </label>
+          <label for="filterEntry">Entry Type
+            <select id="filterEntry">
+              <option value="">All</option>
+              <option value="REGULAR">Regular</option>
+              <option value="LATERAL">Lateral Entry</option>
+            </select>
+          </label>
+          <label for="filterStatus">Status
+            <select id="filterStatus">
+              <option value="">All</option>
+              <option value="PASS">PASS</option>
+              <option value="FAIL">FAIL</option>
+              <option value="ABSENT">ABSENT</option>
+              <option value="WITHHELD">WITHHELD</option>
+            </select>
+          </label>
+          <label for="filterRegNo">Register No
+            <input type="text" id="filterRegNo" placeholder="e.g., KSD23CS001">
+          </label>
+          <label for="filterCourse">Course Code
+            <input type="text" id="filterCourse" placeholder="e.g., CST302">
+          </label>
+        </div>
           <input
             type="file"
             id="folderInput"
@@ -170,6 +263,15 @@
             style="display: none;"
           />
 
+        <div class="action-row">
+          <div class="action-group">
+            <button type="button" id="applyFiltersBtn" class="btn btn-primary">Apply Filters</button>
+            <button type="button" id="resetFiltersBtn" class="btn btn-secondary">Reset Filters</button>
+          </div>
+          <div class="action-group">
+            <button type="button" id="exportExcelBtn" class="btn btn-excel">Export Excel</button>
+            <button type="button" id="exportPdfBtn" class="btn btn-pdf">Export PDF</button>
+          </div>
           <label for="fileInput" class="upload-btn secondary">
             Select Individual PDFs
           </label>
@@ -181,10 +283,58 @@
             style="display: none;"
           />
         </div>
+      </section>
 
+      <!-- SUMMARY KPI CARDS -->
+      <section class="summary-grid" id="summaryGrid" aria-label="Result Summary">
+        <div class="stat-card stat-blue">
+          <span class="stat-value" id="statRecords">0</span>
+          <small class="stat-label">Course Records</small>
+        </div>
+        <div class="stat-card stat-violet">
+          <span class="stat-value" id="statStudents">0</span>
+          <small class="stat-label">Unique Students</small>
+        </div>
+        <div class="stat-card stat-green">
+          <span class="stat-value" id="statPass">0</span>
+          <small class="stat-label">Passed</small>
+        </div>
+        <div class="stat-card stat-red">
+          <span class="stat-value" id="statFail">0</span>
+          <small class="stat-label">Failed / AB / WH</small>
+        </div>
+      </section>
+
+      <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
+
+      <!-- RESULTS TABLE -->
+      <section class="table-card" aria-label="Filtered Results Table">
+        <div class="table-wrap">
+          <table id="resultsTable">
+            <thead>
+              <tr>
+                <th>Register No</th>
+                <th>Type</th>
+                <th>Dept</th>
+                <th>Batch</th>
+                <th>Exam</th>
+                <th>Course Code</th>
+                <th>Course Name</th>
+                <th>Grade</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
         <p id="uploadStatus" class="upload-status">No folder or files selected.</p>
       </div>
 
+    <footer class="portal-footer">
+      <p>KTU SAMARTH &middot; Instant Client-Side PDF Report Generator</p>
+    </footer>
       <div id="fileListContainer" class="file-list">
         <div id="fileListHeader" class="file-list-header">Loaded PDF Files</div>
         <ul id="fileList"></ul>
@@ -192,6 +342,7 @@
     </div>
   </div>
 
+  <script src="app.js?v=2"></script>
   <script>
     const folderInput = document.getElementById('folderInput');
     const fileInput = document.getElementById('fileInput');
