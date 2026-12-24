@@ -1,76 +1,149 @@
+* {
+  box-sizing: border-box;
+}
+
 body {
-  font-family: Arial, sans-serif;
+  font-family: 'Segoe UI', Arial, sans-serif;
   max-width: 1320px;
   margin: 40px auto;
   padding: 0 20px;
-  color: #1f2937;
+  background-color: #f8fafc;
+  color: #0f172a;
 }
+
+/* Home-page style header / branding support */
+.portal-header {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.portal-header h1 {
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  margin: 0 0 10px;
+  color: #1e3a8a;
+}
+
+.divider {
+  width: 120px;
+  height: 4px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
+}
+
+.portal-header h3 {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #475569;
+  letter-spacing: 0.4px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.cap {
+  font-weight: 800;
+  font-size: 1.15rem;
+}
+
+/* Matching color palette for S-A-M-A-R-T-H */
+.c1 { color: #e11d48; } /* S - Crimson Rose */
+.c2 { color: #ea580c; } /* A - Sunset Orange */
+.c3 { color: #d97706; } /* M - Amber Gold */
+.c4 { color: #16a34a; } /* A - Emerald Green */
+.c5 { color: #0284c7; } /* R - Ocean Blue */
+.c6 { color: #7c3aed; } /* T - Royal Violet */
+.c7 { color: #db2777; } /* H - Vivid Magenta */
 
 form {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   padding: 20px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #f9fafb;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
 button {
-  padding: 9px 16px;
-  background-color: #2563eb;
-  color: white;
+  padding: 10px 18px;
+  background: linear-gradient(90deg, #e11d48, #ea580c, #d97706, #16a34a, #0284c7, #7c3aed, #db2777);
+  color: #fff;
   border: none;
-  border-radius: 5px;
+  border-radius: 8px;
   cursor: pointer;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
 }
 
 button:hover {
-  opacity: 0.9;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(124, 58, 237, 0.32);
+  filter: brightness(1.06);
 }
 
 .exam-banner {
   margin-top: 20px;
-  padding: 10px 14px;
-  background-color: #f3f4f6;
-  border-left: 4px solid #1e3a8a;
-  font-weight: bold;
+  padding: 12px 16px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-left: 5px solid #1e3a8a;
+  border-radius: 8px;
+  font-weight: 700;
   font-size: 15px;
+  color: #1e3a8a;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 
 .tab-nav {
   display: flex;
   gap: 8px;
-  margin-top: 20px;
-  border-bottom: 2px solid #d1d5db;
+  margin-top: 22px;
+  border-bottom: 2px solid #cbd5e1;
 }
 
 .tab-btn {
-  background-color: #e5e7eb;
-  color: #374151;
-  border-radius: 6px 6px 0 0;
+  background: #e2e8f0;
+  color: #475569;
+  border-radius: 8px 8px 0 0;
   padding: 10px 20px;
-  font-weight: bold;
-  font-size: 15px;
+  font-weight: 700;
+  font-size: 14.5px;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.tab-btn:hover {
+  background: #cbd5e1;
+  color: #0f172a;
+  transform: none;
+  box-shadow: none;
+  filter: none;
 }
 
 .tab-btn.active {
-  background-color: #1e3a8a;
+  background: #1e3a8a;
   color: #ffffff;
 }
 
 .class-setup-card {
   margin-top: 18px;
-  padding: 16px 20px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  background: #f9fafb;
+  padding: 18px 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
 .class-setup-card h3 {
   margin: 0 0 6px;
+  color: #1e3a8a;
 }
 
 .class-builder-controls {
@@ -97,6 +170,7 @@ button:hover {
   padding: 6px 12px;
   border-radius: 20px;
   font-size: 13.5px;
+  font-weight: 600;
 }
 
 .remove-tag-btn {
@@ -106,11 +180,19 @@ button:hover {
   border-radius: 50%;
   font-size: 12px;
   line-height: 1;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.remove-tag-btn:hover {
+  background: #dc2626;
+  transform: none;
+  box-shadow: none;
 }
 
 .hint-text {
   font-size: 13px;
-  color: #4b5563;
+  color: #475569;
   margin: 4px 0 10px;
 }
 
@@ -124,7 +206,7 @@ button:hover {
   padding: 12px 16px;
   background: #eff6ff;
   border: 1px solid #bfdbfe;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 14px;
 }
 
@@ -138,9 +220,10 @@ button:hover {
 select {
   padding: 6px 10px;
   border: 1px solid #93c5fd;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 14px;
   background-color: white;
+  color: #0f172a;
   margin-left: 6px;
 }
 
@@ -150,19 +233,24 @@ select {
 }
 
 .btn-csv {
-  background-color: #4b5563;
+  background: #475569;
+  box-shadow: 0 2px 6px rgba(71, 85, 105, 0.25);
 }
 
 .btn-excel {
-  background-color: #15803d;
+  background: #16a34a;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.25);
 }
 
 .btn-pdf {
-  background-color: #dc2626;
+  background: #e11d48;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.25);
 }
 
 h2 {
   margin-top: 28px;
+  color: #1e3a8a;
+  font-weight: 800;
 }
 
 .dept-course-group,
@@ -171,18 +259,20 @@ h2 {
 .class-student-group,
 .faculty-group {
   margin-top: 20px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
   overflow: hidden;
   background: #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
 .dept-subheading {
   margin: 0;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background-color: #1e3a8a;
   color: #ffffff;
   font-size: 15px;
+  font-weight: 700;
 }
 
 .dept-subheading-bar {
@@ -191,7 +281,7 @@ h2 {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 10px 14px;
+  padding: 12px 16px;
   background-color: #1e3a8a;
   color: #ffffff;
 }
@@ -199,21 +289,27 @@ h2 {
 .dept-subheading-bar h3 {
   margin: 0;
   font-size: 15px;
+  font-weight: 700;
 }
 
 .sort-sgpa-btn {
-  padding: 5px 12px;
+  padding: 6px 12px;
   font-size: 13px;
-  background-color: #ffffff;
+  background: #ffffff;
   color: #1e3a8a;
   border: none;
-  border-radius: 4px;
-  font-weight: bold;
+  border-radius: 6px;
+  font-weight: 700;
   cursor: pointer;
+  text-shadow: none;
+  box-shadow: none;
 }
 
 .sort-sgpa-btn:hover {
-  background-color: #dbeafe;
+  background: #dbeafe;
+  transform: none;
+  box-shadow: none;
+  filter: none;
 }
 
 .table-wrapper {
@@ -232,8 +328,8 @@ table {
 }
 
 th, td {
-  border: 1px solid #d1d5db;
-  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  padding: 9px 10px;
   text-align: center;
 }
 
@@ -272,9 +368,11 @@ th, td {
   width: 100%;
   max-width: 360px;
   padding: 9px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
   font-size: 14px;
+  background-color: #ffffff;
+  color: #0f172a;
 }
 
 .grade-cell-fail {
@@ -284,7 +382,7 @@ th, td {
 }
 
 .grade-cell-na {
-  color: #9ca3af;
+  color: #94a3b8;
 }
 
 .badge-pass {
@@ -306,9 +404,12 @@ th, td {
 }
 
 th {
-  background-color: #f3f4f6;
+  background-color: #f1f5f9;
+  color: #1e3a8a;
+  font-weight: 700;
 }
 
 .total-row {
-  background-color: #f9fafb;
+  background-color: #f8fafc;
+  font-weight: 700;
 }
