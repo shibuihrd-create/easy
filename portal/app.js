@@ -858,7 +858,7 @@ async function processSelectedPdfs() {
   const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
   setStatus(
     'uploadStatus',
-    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
+    `Loaded ${files.length - failedFiles.length} PDF file(s).${failedNote}`
   );
   hasSearched = false;
   currentRows = [];
