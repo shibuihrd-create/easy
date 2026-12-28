@@ -508,4 +508,471 @@ function renderTable(rows) {
 
     if (activeBacklogs === 0) backlogBuckets['0'].push(regNo);
     else if (activeBacklogs === 1) backlogBuckets['1'].push(regNo);
-    else if (activeBacklogs ===
+    else if (activeBacklogs === 2) backlogBuckets['2'].push(regNo);
+    else if (activeBacklogs === 3) backlogBuckets['3'].push(regNo);
+    else if (activeBacklogs === 4) backlogBuckets['4'].push(regNo);
+    else if (activeBacklogs === 5) backlogBuckets['5'].push(regNo);
+    else backlogBuckets['6+'].push(regNo);
+  });
+
+  // Subject-wise active backlog count (sorted descending by count, then by code)
+  const subjectBacklogCounts = new Map(); // courseCode -> Set of regNos
+  const courseNameLookup = new Map();
+  rows.forEach(r => {
+    if (r.course_name && !courseNameLookup.has(r.course_code)) {
+      courseNameLookup.set(r.course_code, r.course_name);
+    }
+  });
+
+  studentCourseMap.forEach((courseMap, regNo) => {
+    courseMap.forEach((entry, courseCode) => {
+      if (entry.status !== 'PASS') {
+        if (!subjectBacklogCounts.has(courseCode)) {
+          subjectBacklogCounts.set(courseCode, new Set());
+        }
+        subjectBacklogCounts.get(courseCode).add(regNo);
+      }
+    });
+  });
+
+  const sortedSubjectBacklogs = [...subjectBacklogCounts.entries()]
+    .map(([code, regSet]) => ({
+      code,
+      name: courseNameLookup.get(code) || '',
+      count: regSet.size
+    }))
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+
+  const subjCard = document.getElementById('subjectBacklogSummaryCard');
+  const subjBody = document.getElementById('subjectBacklogSummaryBody');
+  if (subjCard && subjBody) {
+    subjBody.innerHTML = '';
+    if (!sortedSubjectBacklogs.length) {
+      subjCard.style.display = 'none';
+    } else {
+      const frag = document.createDocumentFragment();
+      sortedSubjectBacklogs.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td><strong>${item.code}</strong></td>
+          <td>${item.name || '—'}</td>
+          <td style="text-align:center; font-weight:700; color:#b91c1c;">${item.count}</td>
+        `;
+        frag.appendChild(tr);
+      });
+      subjBody.appendChild(frag);
+      subjCard.style.display = 'block';
+    }
+  }
+
+  document.getElementById('statAllPass').textContent = backlogBuckets['0'].length;
+  document.getElementById('statB1').textContent = backlogBuckets['1'].length;
+  document.getElementById('statB2').textContent = backlogBuckets['2'].length;
+  document.getElementById('statB3').textContent = backlogBuckets['3'].length;
+  document.getElementById('statB4').textContent = backlogBuckets['4'].length;
+  document.getElementById('statB5').textContent = backlogBuckets['5'].length;
+  document.getElementById('statB6Plus').textContent = backlogBuckets['6+'].length;
+
+  const panel = document.getElementById('backlogIdsPanel');
+  if (panel) panel.style.display = 'none';
+  document.querySelectorAll('#summaryGrid .stat-card').forEach(c => c.classList.remove('active-bucket'));
+}
+
+function renderStudentSemesterRows(selectedSem) {
+  const tbody = document.getElementById('studentDetailsTableBody');
+  const tabsEl = document.getElementById('studentSemTabs');
+  if (!tbody || !tabsEl) return;
+
+  // Highlight active tab
+  tabsEl.querySelectorAll('.sem-tab').forEach(btn => {
+    const isActive = btn.dataset.sem === selectedSem;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+
+  tbody.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  const semsToShow = selectedSem === 'ALL' ? studentSortedSemesters : [selectedSem];
+
+  semsToShow.forEach(sem => {
+    const courses = studentSemesterData.get(sem) || [];
+    if (!courses.length) return;
+
+    if (selectedSem === 'ALL') {
+      const headerTr = document.createElement('tr');
+      headerTr.innerHTML = `
+        <td colspan="7" style="background:#f1f5f9; color:#0f172a; font-weight:700; padding:10px 12px;">
+          ${sem === 'Other' ? 'Other / Unclassified' : `Semester ${sem.slice(1)} (${sem})`}
+        </td>
+      `;
+      frag.appendChild(headerTr);
+    }
+
+    courses
+      .slice()
+      .sort((a, b) => a.course_code.localeCompare(b.course_code))
+      .forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.exam}</td>
+          <td>${r.course_code}</td>
+          <td>${r.course_name}</td>
+          <td>${r.grade}</td>
+          <td style="text-align:center; font-weight:600;">${r.chances}</td>
+          <td class="${r.badgeClass}">${r.status}</td>
+          <td>${r.remarks}</td>
+        `;
+        frag.appendChild(tr);
+      });
+  });
+
+  tbody.appendChild(frag);
+}
+
+function lookupStudentDetails() {
+  const inputEl = document.getElementById('studentLookupInput');
+  const panel = document.getElementById('studentDetailsPanel');
+  const tabsEl = document.getElementById('studentSemTabs');
+  const regNo = (inputEl?.value || '').trim().toUpperCase();
+
+  if (!allRecords.length) {
+    panel.style.display = 'none';
+    setStatus('studentLookupStatus', 'Please load a folder of result PDFs first.', true);
+    return;
+  }
+
+  if (!regNo) {
+    panel.style.display = 'none';
+    setStatus('studentLookupStatus', 'Please enter a valid KTU ID (e.g., ADR24EC012).', true);
+    return;
+  }
+
+  const studentRecords = allRecords.filter(r => r.reg_no === regNo);
+
+  if (!studentRecords.length) {
+    panel.style.display = 'none';
+    setStatus('studentLookupStatus', `No records found for "${regNo}".`, true);
+    return;
+  }
+
+  // Group all attempts by course_code
+  const courseAttemptsMap = new Map();
+  studentRecords.forEach(r => {
+    if (!courseAttemptsMap.has(r.course_code)) {
+      courseAttemptsMap.set(r.course_code, []);
+    }
+    courseAttemptsMap.get(r.course_code).push(r);
+  });
+
+  const totalCourses = courseAttemptsMap.size;
+  let passedCourses = 0;
+  let backlogs = 0;
+  let clearedAfterFail = 0;
+
+  // Build consolidated rows grouped by earliest semester (S1, S2, ...)
+  studentSemesterData = new Map();
+
+  courseAttemptsMap.forEach((attempts, courseCode) => {
+    const semesters = attempts.map(a => extractSemester(a.exam));
+    semesters.sort((a, b) => getSemesterOrder(a) - getSemesterOrder(b));
+    const semester = semesters[0];
+
+    const hasFailed = attempts.some(a => a.status !== 'PASS');
+    const passAttempts = attempts.filter(a => a.status === 'PASS');
+    const latestPass = passAttempts.length ? passAttempts[passAttempts.length - 1] : null;
+    const latestAttempt = attempts[attempts.length - 1];
+    const passType = latestPass ? classifyAttemptType(latestPass.exam) : '';
+    const chances =
+      latestPass && passType === 'Revaluation'
+        ? Math.max(1, attempts.length - 1)
+        : attempts.length;
+
+    let finalStatus = '';
+    let finalGrade = '';
+    let finalExam = '';
+    let remarks = '';
+    let badgeClass = 'badge-absent';
+
+    if (latestPass) {
+      passedCourses++;
+      finalGrade = latestPass.grade;
+      finalExam = latestPass.exam;
+
+      if (hasFailed || chances >= 2) {
+        clearedAfterFail++;
+        finalStatus = 'CLEARED';
+        badgeClass = 'badge-pass';
+        const failDetail = attempts
+          .filter(a => a.status !== 'PASS')
+          .map(a => `${a.grade} (${classifyAttemptType(a.exam)})`)
+          .join(', ');
+        const viaLabel =
+          passType === 'Revaluation'
+            ? 'Revaluation'
+            : '<span class="text-supple">Supplementary</span>';
+        remarks = failDetail
+          ? `Cleared in ${chances} chance(s) — Failed [${failDetail}] → Passed via ${viaLabel}`
+          : `Passed via ${viaLabel} (${chances} chances)`;
+      } else {
+        finalStatus = 'PASS';
+        badgeClass = 'badge-pass';
+        remarks =
+          passType === 'Regular'
+            ? 'Passed in Regular'
+            : `Passed (${passType === 'Supplementary' ? '<span class="text-supple">Supplementary</span>' : passType})`;
+      }
+    } else {
+      backlogs++;
+      finalStatus = latestAttempt.status;
+      finalGrade = latestAttempt.grade;
+      finalExam = latestAttempt.exam;
+      badgeClass = latestAttempt.status === 'FAIL' ? 'badge-fail' : 'badge-absent';
+      remarks =
+        chances > 1
+          ? `Active backlog (${chances} chances attempted)`
+          : 'Active backlog (1 chance attempted)';
+    }
+
+    if (!studentSemesterData.has(semester)) {
+      studentSemesterData.set(semester, []);
+    }
+    studentSemesterData.get(semester).push({
+      course_code: courseCode,
+      course_name: attempts.find(a => a.course_name)?.course_name || '',
+      exam: finalExam,
+      grade: finalGrade,
+      chances,
+      status: finalStatus,
+      badgeClass,
+      remarks
+    });
+  });
+
+  studentSortedSemesters = [...studentSemesterData.keys()].sort(
+    (a, b) => getSemesterOrder(a) - getSemesterOrder(b)
+  );
+
+  const sample = studentRecords[0];
+  const info = studentRollMap.get(regNo);
+  const namePart = info
+    ? ` (${info.name}${info.rollNo ? `, Roll No: ${info.rollNo}` : ''})`
+    : '';
+  setStatus(
+    'studentLookupStatus',
+    `${regNo}${namePart} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} backlog course(s) cleared via Supplementary/Revaluation.`
+  );
+
+  document.getElementById('stuTotalCourses').textContent = totalCourses;
+  document.getElementById('stuPassedCourses').textContent = passedCourses;
+  document.getElementById('stuBacklogs').textContent = backlogs;
+
+  // Build semester tabs (All + S1, S2, ...)
+  tabsEl.innerHTML = '';
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = 'sem-tab';
+  allBtn.dataset.sem = 'ALL';
+  allBtn.setAttribute('role', 'tab');
+  allBtn.textContent = `All (${totalCourses})`;
+  allBtn.addEventListener('click', () => renderStudentSemesterRows('ALL'));
+  tabsEl.appendChild(allBtn);
+
+  studentSortedSemesters.forEach(sem => {
+    const count = studentSemesterData.get(sem).length;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sem-tab';
+    btn.dataset.sem = sem;
+    btn.setAttribute('role', 'tab');
+    btn.textContent = sem === 'Other' ? `Other (${count})` : `Semester ${sem.slice(1)} (${count})`;
+    btn.addEventListener('click', () => renderStudentSemesterRows(sem));
+    tabsEl.appendChild(btn);
+  });
+
+  // Default to the first semester tab (e.g., Semester 1)
+  const initialSem = studentSortedSemesters[0] || 'ALL';
+  renderStudentSemesterRows(initialSem);
+  panel.style.display = 'block';
+}
+
+async function processSelectedPdfs() {
+  const input = document.getElementById('pdfFilesInput');
+  const allFiles = input?.files;
+
+  if (!allFiles || !allFiles.length) {
+    setStatus('uploadStatus', 'Please select a folder containing KTU result PDF files first.', true);
+    return;
+  }
+
+  const { matched: files } = getAllPdfFiles(allFiles);
+
+  if (!files.length) {
+    allRecords = [];
+    currentRows = [];
+    hasSearched = false;
+    populateDropdowns();
+    renderTable([]);
+    setStatus('uploadStatus', 'No PDF files found in the selected folder.', true);
+    return;
+  }
+
+  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
+
+  allRecords = [];
+  const examNames = new Set();
+  const failedFiles = [];
+  let lastSample = '';
+
+  for (let idx = 0; idx < files.length; idx++) {
+    const file = files[idx];
+    setStatus(
+      'uploadStatus',
+      `Processing ${idx + 1} of ${files.length}: ${file.webkitRelativePath || file.name}...`
+    );
+    try {
+      const parsed = await parseKtuPdf(file);
+      allRecords.push(...parsed.records);
+      lastSample = parsed.sampleText;
+      if (parsed.records.length) examNames.add(parsed.examName);
+    } catch (err) {
+      console.error(`Failed to parse ${file.name}:`, err);
+      failedFiles.push(`${file.name} (${err.message})`);
+    }
+  }
+
+  if (!allRecords.length) {
+    const failMsg = failedFiles.length ? ` Errors: ${failedFiles.join('; ')}` : '';
+    setStatus(
+      'uploadStatus',
+      `No KTU register numbers/grades matched.${failMsg} Sample text: "${lastSample}"`,
+      true
+    );
+    currentRows = [];
+    hasSearched = false;
+    populateDropdowns();
+    renderTable([]);
+    return;
+  }
+
+  const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
+  setStatus(
+    'uploadStatus',
+    `Loaded ${files.length - failedFiles.length} PDF file(s).${failedNote}`
+  );
+  hasSearched = false;
+  currentRows = [];
+  populateDropdowns();
+  renderTable([]);
+  setStatus(
+    'queryStatus',
+    `Loaded ${allRecords.length} record(s). Select filters (if needed) and click "Search" to display results.`
+  );
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.main-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('#summaryGrid .stat-card').forEach(card => {
+    card.addEventListener('click', () => showBacklogBucket(card.dataset.bucket));
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showBacklogBucket(card.dataset.bucket);
+      }
+    });
+  });
+
+  document.getElementById('closeBacklogPanelBtn')?.addEventListener('click', () => {
+    const panel = document.getElementById('backlogIdsPanel');
+    if (panel) panel.style.display = 'none';
+    document.querySelectorAll('#summaryGrid .stat-card').forEach(c => c.classList.remove('active-bucket'));
+  });
+
+  document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
+  document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
+
+  document.getElementById('clearDataBtn')?.addEventListener('click', () => {
+    document.getElementById('pdfFilesInput').value = '';
+    setStatus('uploadStatus', '');
+    allRecords = [];
+    currentRows = [];
+    hasSearched = false;
+    studentSemesterData = new Map();
+    studentSortedSemesters = [];
+    populateDropdowns();
+    renderTable([]);
+    setStatus('queryStatus', '');
+
+    const panel = document.getElementById('studentDetailsPanel');
+    if (panel) panel.style.display = 'none';
+    setStatus('studentLookupStatus', '');
+  });
+
+  document.getElementById('rollListInput')?.addEventListener('change', processRollListFile);
+  document.getElementById('loadRollListBtn')?.addEventListener('click', processRollListFile);
+  document.getElementById('clearRollListBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('rollListInput');
+    if (inp) inp.value = '';
+    studentNameMap = new Map();
+    studentRollMap = new Map();
+    rollListMeta = { className: '', facultyAdvisor: '' };
+    setStatus('rollListStatus', '');
+    if (allRecords.length && hasSearched) applyFilters();
+  });
+
+  document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
+  document.getElementById('resetFiltersBtn')?.addEventListener('click', () => {
+    ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
+      .forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    hasSearched = false;
+    currentRows = [];
+    renderTable([]);
+    setStatus(
+      'queryStatus',
+      allRecords.length ? 'Filters reset. Click "Search" to display results.' : ''
+    );
+  });
+
+  document.getElementById('getStudentDetailsBtn')?.addEventListener('click', lookupStudentDetails);
+  document.getElementById('studentLookupInput')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') lookupStudentDetails();
+  });
+  document.getElementById('clearStudentLookupBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('studentLookupInput');
+    if (inp) inp.value = '';
+    const panel = document.getElementById('studentDetailsPanel');
+    if (panel) panel.style.display = 'none';
+    setStatus('studentLookupStatus', '');
+  });
+
+  document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
+    if (!currentRows.length) return alert('No records to export.');
+    const ws = XLSX.utils.json_to_sheet(currentRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'KTU Results');
+    XLSX.writeFile(wb, 'KTU_SAMARTH_Results.xlsx');
+  });
+
+  document.getElementById('exportPdfBtn')?.addEventListener('click', () => {
+    if (!currentRows.length) return alert('No records to export.');
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('landscape');
+    doc.text('KTU SAMARTH — Filtered Result Report', 14, 15);
+    doc.autoTable({
+      startY: 22,
+      head: [['Register No', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status']],
+      body: currentRows.map(r => [
+        r.reg_no, r.entry_type, r.department, r.batch, r.exam, r.course_code, r.course_name, r.grade, r.status
+      ])
+    });
+    doc.save('KTU_SAMARTH_Results.pdf');
+  });
+
+  renderTable([]);
+});
