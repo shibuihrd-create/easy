@@ -1,7 +1,5 @@
-if (typeof pdfjsLib !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-}
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 let allRecords = [];
 let currentRows = [];
@@ -92,10 +90,6 @@ async function processRollListFile() {
 
   try {
     if (lowerName.endsWith('.pdf') || file.type === 'application/pdf') {
-      if (typeof pdfjsLib === 'undefined') {
-        setStatus('rollListStatus', 'PDF.js library failed to load. Check internet connection.', true);
-        return;
-      }
       const buffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
       let fullText = '';
@@ -216,3 +210,302 @@ async function processRollListFile() {
   } catch (err) {
     console.error('Failed to parse roll list:', err);
     setStatus('rollListStatus', `Failed to read roll list: ${err.message}`, true);
+  }
+}
+
+function classifyAttemptType(examName = '') {
+  const lower = examName.toLowerCase();
+  if (lower.includes('revaluation') || lower.includes('rv')) return 'Revaluation';
+  if (lower.includes('(s)') || lower.includes('supple') || lower.includes('supplementary')) return 'Supplementary';
+  return 'Regular';
+}
+
+function extractSemester(examName = '') {
+  const match = examName.match(/\bS([1-8])\b/i);
+  return match ? `S${match[1]}` : 'Other';
+}
+
+function getSemesterOrder(sem) {
+  const m = sem.match(/^S(\d)$/);
+  return m ? parseInt(m[1], 10) : 99;
+}
+
+async function parseKtuPdf(file) {
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  let fullText = '';
+  let page1Text = '';
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const pageText = content.items.map(item => item.str).join(' ');
+    if (i === 1) page1Text = pageText;
+    fullText += ' ' + pageText;
+  }
+
+  // Normalize whitespace, remove "*TBP -To Be Published Soon" & "(No change)"
+  const tbpRegex = /\*?\s*TBP\s*[-–—]?\s*To\s+Be\s+Published\s+Soon/gi;
+  const noChangeRegex = /\(\s*No\s+change\s*\)/gi;
+
+  const cleanP1 = page1Text
+    .replace(tbpRegex, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const cleanAll = fullText
+    .replace(tbpRegex, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(')
+    .replace(/\s+\)/g, ')')
+    .replace(/([A-Z])\s*\+/g, '$1+')
+    .replace(noChangeRegex, '')
+    .trim();
+
+  // 1. Auto-detect Exam Name (including "Revaluation Result-" prefix if present)
+  const examMatch = cleanP1.match(
+    /(?:Revaluation\s+Result\s*[-–—]?\s*)?(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8][^.]*?\d{4}(?:\s*\([^)]+\))*/i
+  );
+  const examName = examMatch
+    ? examMatch[0].trim()
+    : file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+
+  // 2. Course Code -> Course Name mapping (supports 2019 & 2024 Scheme codes)
+  const courseMap = {};
+  const courseTableRegex =
+    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:(?:\d{2})?[A-Z]{2,6}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
+  for (const cm of cleanAll.matchAll(courseTableRegex)) {
+    const code = cm[1].toUpperCase();
+    const name = cm[2].replace(/\s+/g, ' ').trim();
+    if (!courseMap[code] && !name.includes('(')) {
+      courseMap[code] = name;
+    }
+  }
+
+  // 3. Regular & Lateral Entry register numbers & grades (LP treated as PASS)
+  const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
+  const courseGradeRegex =
+    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|LP|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
+
+  const records = [];
+  const matches = [...cleanAll.matchAll(regRegex)];
+
+  for (let i = 0; i < matches.length; i++) {
+    const regNo = matches[i][1].toUpperCase();
+    const start = matches[i].index + regNo.length;
+    const end = i + 1 < matches.length ? matches[i + 1].index : cleanAll.length;
+    const chunk = cleanAll.slice(start, end);
+
+    const entryType = regNo.startsWith('L') ? 'LATERAL' : 'REGULAR';
+    const deptMatch = regNo.match(/^L?[A-Z]{3}(\d{2})([A-Z]{2})/);
+    const batch = deptMatch ? `20${deptMatch[1]}` : 'UNKNOWN';
+    const department = deptMatch ? deptMatch[2] : 'UNKNOWN';
+
+    const seen = new Set();
+    for (const gm of chunk.matchAll(courseGradeRegex)) {
+      const courseCode = gm[1].toUpperCase();
+      if (seen.has(courseCode)) continue;
+      seen.add(courseCode);
+
+      const rawGrade = gm[2].toUpperCase();
+      let status = 'PASS';
+      let grade = rawGrade;
+
+      if (['F', 'FE', 'I'].includes(rawGrade)) {
+        status = 'FAIL';
+      } else if (['ABSENT', 'AB'].includes(rawGrade)) {
+        status = 'ABSENT';
+        grade = 'AB';
+      } else if (['WITHHELD', 'WH'].includes(rawGrade)) {
+        status = 'WITHHELD';
+        grade = 'WH';
+      }
+
+      records.push({
+        reg_no: regNo,
+        entry_type: entryType,
+        department,
+        batch,
+        exam: examName,
+        course_code: courseCode,
+        course_name: courseMap[courseCode] || '',
+        grade,
+        status
+      });
+    }
+  }
+
+  return { examName, records, sampleText: cleanAll.slice(0, 220) };
+}
+
+function populateDropdowns() {
+  const fill = (id, label, items) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = `<option value="">${label}</option>`;
+    items.forEach(item => sel.add(new Option(item, item)));
+  };
+
+  fill('filterExam', 'All Exams', [...new Set(allRecords.map(r => r.exam))].sort());
+  fill('filterDept', 'All Departments', [...new Set(allRecords.map(r => r.department))].sort());
+  fill('filterBatch', 'All Batches', [...new Set(allRecords.map(r => r.batch))].sort());
+}
+
+function applyFilters() {
+  hasSearched = true;
+  const val = id => (document.getElementById(id)?.value || '');
+  const exam = val('filterExam');
+  const dept = val('filterDept');
+  const batch = val('filterBatch');
+  const entry = val('filterEntry');
+  const status = val('filterStatus');
+  const regNo = val('filterRegNo').trim().toUpperCase();
+  const course = val('filterCourse').trim().toUpperCase();
+
+  currentRows = allRecords.filter(r => {
+    if (exam && r.exam !== exam) return false;
+    if (dept && r.department !== dept) return false;
+    if (batch && r.batch !== batch) return false;
+    if (entry && r.entry_type !== entry) return false;
+    if (status && r.status !== status) return false;
+    if (regNo && !r.reg_no.includes(regNo)) return false;
+    if (course && !r.course_code.includes(course)) return false;
+    return true;
+  });
+
+  renderTable(currentRows);
+  setStatus(
+    'queryStatus',
+    allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : ''
+  );
+}
+
+function showBacklogBucket(bucketKey) {
+  const panel = document.getElementById('backlogIdsPanel');
+  const titleEl = document.getElementById('backlogIdsTitle');
+  const listEl = document.getElementById('backlogIdsList');
+  if (!panel || !titleEl || !listEl) return;
+
+  document.querySelectorAll('#summaryGrid .stat-card').forEach(card => {
+    card.classList.toggle('active-bucket', card.dataset.bucket === bucketKey);
+  });
+
+  const ids = (backlogBuckets[bucketKey] || []).slice().sort();
+  const labelMap = {
+    '0': 'All Pass',
+    '1': '1 Backlog',
+    '2': '2 Backlogs',
+    '3': '3 Backlogs',
+    '4': '4 Backlogs',
+    '5': '5 Backlogs',
+    '6+': '≥6 Backlogs'
+  };
+
+  titleEl.textContent = `${labelMap[bucketKey] || bucketKey} — ${ids.length} Student(s)`;
+  listEl.innerHTML = '';
+
+  if (!ids.length) {
+    listEl.innerHTML = '<span style="color:#64748b; font-size:0.9rem;">No students in this category.</span>';
+  } else {
+    const frag = document.createDocumentFragment();
+    ids.forEach(regNo => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'id-chip';
+
+      const info = studentRollMap.get(regNo);
+      const studentLabel = info
+        ? `${info.rollNo ? `#${info.rollNo} · ` : ''}${regNo} — ${info.name}`
+        : regNo;
+
+      const subjects = studentBacklogSubjects.get(regNo) || [];
+      const subjectsHtml = subjects.length
+        ? `<span class="chip-subjects">| Backlogs: ${subjects.join(', ')}</span>`
+        : '';
+
+      chip.innerHTML = `<span class="chip-student">${studentLabel}</span>${subjectsHtml}`;
+      chip.title = `View ${(info && info.name) || regNo} details in Tab 3`;
+      chip.addEventListener('click', () => {
+        const inp = document.getElementById('studentLookupInput');
+        if (inp) inp.value = regNo;
+        switchMainTab('tab-student');
+        lookupStudentDetails();
+      });
+      frag.appendChild(chip);
+    });
+    listEl.appendChild(frag);
+  }
+
+  panel.style.display = 'block';
+}
+
+function renderTable(rows) {
+  const tbody = document.getElementById('resultsTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+
+  // Reset backlog buckets & subject map
+  backlogBuckets = { '0': [], '1': [], '2': [], '3': [], '4': [], '5': [], '6+': [] };
+  studentBacklogSubjects = new Map();
+
+  // Track per-student, per-course cleared status & latest grade across filtered rows
+  const studentCourseMap = new Map();
+
+  if (!rows.length) {
+    const emptyMsg = !allRecords.length
+      ? 'No records loaded. Please load KTU result PDF(s) in Tab 1.'
+      : !hasSearched
+        ? 'Records are loaded. Select your filters and click "Search" to view results.'
+        : 'No records matching the selected filters.';
+    tbody.innerHTML =
+      `<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">${emptyMsg}</td></tr>`;
+  } else {
+    const frag = document.createDocumentFragment();
+    rows.forEach(r => {
+      if (!studentCourseMap.has(r.reg_no)) {
+        studentCourseMap.set(r.reg_no, new Map());
+      }
+      const courseMap = studentCourseMap.get(r.reg_no);
+      const prev = courseMap.get(r.course_code);
+      // If passed in any matching exam, treat course as cleared
+      if (!prev || r.status === 'PASS') {
+        courseMap.set(r.course_code, { status: r.status, grade: r.grade });
+      }
+
+      const tr = document.createElement('tr');
+      const badgeClass =
+        r.status === 'PASS' ? 'badge-pass'
+        : r.status === 'FAIL' ? 'badge-fail'
+        : 'badge-absent';
+
+      tr.innerHTML = `
+        <td>${r.reg_no}</td>
+        <td>${r.entry_type}</td>
+        <td>${r.department}</td>
+        <td>${r.batch}</td>
+        <td>${r.exam}</td>
+        <td>${r.course_code}</td>
+        <td>${r.course_name}</td>
+        <td>${r.grade}</td>
+        <td class="${badgeClass}">${r.status}</td>
+      `;
+      frag.appendChild(tr);
+    });
+    tbody.appendChild(frag);
+  }
+
+  // Group each student into their active backlog bucket and record backlog subjects
+  studentCourseMap.forEach((courseMap, regNo) => {
+    const backlogList = [];
+    courseMap.forEach((entry, courseCode) => {
+      if (entry.status !== 'PASS') {
+        backlogList.push(`${courseCode} (${entry.grade})`);
+      }
+    });
+
+    backlogList.sort();
+    studentBacklogSubjects.set(regNo, backlogList);
+    const activeBacklogs = backlogList.length;
+
+    if (activeBacklogs === 0) backlogBuckets['0'].push(regNo);
+    else if (activeBacklogs === 1) backlogBuckets['1'].push(regNo);
+    else if (activeBacklogs ===
