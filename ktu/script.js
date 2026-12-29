@@ -17,6 +17,7 @@ const classSortByRoll = document.getElementById('classSortByRoll');
 
 let cachedData = null;
 let courseCreditsMap = {};
+let excelCreditsCache = {};
 const deptSortState = {};
 let uploadedClassesMap = {};
 let uploadedFacultyMap = {};
@@ -94,18 +95,23 @@ function normalizeFacultyName(name) {
 
 function initializeCredits(data, scheme) {
   courseCreditsMap = {};
+  const excelMap = excelCreditsCache[scheme] || data.excelCredits || {};
+
   Object.values(data.departments).forEach(dept => {
     dept.students.forEach(student => {
       student.grades.forEach(({ code }) => {
         const nCode = normalizeCourseCode(code);
         if (!Object.prototype.hasOwnProperty.call(courseCreditsMap, nCode)) {
-          courseCreditsMap[nCode] = guessDefaultCredits(nCode, scheme);
+          if (Object.prototype.hasOwnProperty.call(excelMap, nCode)) {
+            courseCreditsMap[nCode] = excelMap[nCode];
+          } else {
+            courseCreditsMap[nCode] = guessDefaultCredits(nCode, scheme);
+          }
         }
       });
     });
   });
 }
-
 // ==================== PDF UPLOAD ====================
 form.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -134,7 +140,9 @@ form.addEventListener('submit', (e) => {
       collegeHeaderBanner.style.display = data.collegeName ? 'block' : 'none';
       examHeaderBanner.textContent = data.examLine;
       batchLabel.textContent = `20${data.regularYear}`;
-
+if (data.excelCredits) {
+  excelCreditsCache[data.detectedScheme || '2019'] = data.excelCredits;
+}
       initializeCredits(data, schemeSelect.value);
 
       deptFilter.innerHTML = '';
@@ -159,9 +167,21 @@ form.addEventListener('submit', (e) => {
     });
 });
 
-schemeSelect.addEventListener('change', () => {
+schemeSelect.addEventListener('change', async () => {
   if (!cachedData) return;
-  initializeCredits(cachedData, schemeSelect.value);
+  const scheme = schemeSelect.value;
+
+  if (!excelCreditsCache[scheme]) {
+    try {
+      const res = await fetch(`/api/credits?scheme=${encodeURIComponent(scheme)}`);
+      const payload = await res.json();
+      excelCreditsCache[scheme] = payload.credits || {};
+    } catch (err) {
+      console.warn('Could not load Excel credits for scheme', scheme, err);
+    }
+  }
+
+  initializeCredits(cachedData, scheme);
   renderAll();
   renderClassTab();
 });
