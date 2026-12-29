@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const pdfjsLib = require('pdfjs-dist/legacy/build/pdf.js');
+const XLSX = require('xlsx');
 const fs = require('fs');
 const path = require('path');
 
@@ -22,9 +23,91 @@ const upload = multer({
 app.use(express.static(__dirname));
 app.use('/libs', express.static(path.join(__dirname, 'node_modules')));
 
+// ==================== EXCEL CREDIT LOADER ====================
+const CREDIT_FILES = {
+  '2019': path.join(__dirname, 'KTU_BTech_Course_Credits_2019_Scheme_S1_S8.xlsx'),
+  '2024': path.join(__dirname, 'KTU_BTech_Course_Credits_2024_Scheme_S1_S8.xlsx')
+};
+
+function normalizeCourseCode(code) {
+  return String(code || '').replace(/\s+/g, '').toUpperCase();
+}
+
+function loadCreditsFromExcel(scheme) {
+  const filePath = CREDIT_FILES[scheme];
+  const creditsMap = {};
+
+  if (!filePath || !fs.existsSync(filePath)) {
+    console.warn(`Credit Excel file not found for scheme ${scheme}: ${filePath}`);
+    return creditsMap;
+  }
+
+  const workbook = XLSX.readFile(filePath);
+
+  workbook.SheetNames.forEach(sheetName => {
+    if (sheetName.toLowerCase() === 'overview') return;
+
+    const sheet = workbook.Sheets[sheetName];
+    const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+    let headerRowIdx = -1;
+    let codeCol = -1;
+    let creditCol = -1;
+
+    for (let i = 0; i < Math.min(rows.length, 10); i++) {
+      const headers = rows[i].map(cell => String(cell).trim().toLowerCase());
+      const cIdx = headers.findIndex(h => h.includes('course code'));
+      const crIdx = headers.findIndex(h => h.includes('credit'));
+      if (cIdx !== -1 && crIdx !== -1) {
+        headerRowIdx = i;
+        codeCol = cIdx;
+        creditCol = crIdx;
+        break;
+      }
+    }
+
+    if (headerRowIdx === -1) return;
+
+    for (let i = headerRowIdx + 1; i < rows.length; i++) {
+      const row = rows[i];
+      const rawCode = normalizeCourseCode(row[codeCol]);
+      const rawCredit = parseFloat(String(row[creditCol]).trim());
+
+      if (rawCode && !isNaN(rawCredit) && rawCredit >= 0) {
+        creditsMap[rawCode] = rawCredit;
+      }
+    }
+  });
+
+  return creditsMap;
+}
+
+const EXCEL_CREDITS_CACHE = {
+  '2019': loadCreditsFromExcel('2019'),
+  '2024': loadCreditsFromExcel('2024')
+};
+
+console.log(
+  `Loaded credits from Excel — 2019: ${Object.keys(EXCEL_CREDITS_CACHE['2019']).length} courses, ` +
+  `2024: ${Object.keys(EXCEL_CREDITS_CACHE['2024']).length} courses`
+);
+
+// Endpoint to fetch credit map (re-reads Excel if ?reload=true)
+app.get('/api/credits', (req, res) => {
+  const scheme = req.query.scheme === '2024' ? '2024' : '2019';
+  if (req.query.reload === 'true') {
+    EXCEL_CREDITS_CACHE[scheme] = loadCreditsFromExcel(scheme);
+  }
+  res.json({
+    scheme,
+    credits: EXCEL_CREDITS_CACHE[scheme]
+  });
+});
+
+// ==================== PDF PARSING ====================
 const COURSE_CODE_PATTERN = '(?=[A-Z0-9]*[A-Z]{2})(?=[A-Z0-9]*\\d{2})[A-Z0-9]{4,10}';
-// Replace line 25 in server.js with:
 const KTU_ID_PATTERN = '(?=[A-Z0-9]{10,13}\\b)[A-Z]{2,6}\\d{2}[A-Z]{2,5}\\d{3}';
+
 async function extractPdfText(filePath) {
   const data = new Uint8Array(fs.readFileSync(filePath));
   const pdf = await pdfjsLib.getDocument({ data }).promise;
@@ -80,7 +163,6 @@ function parseKTUPdf(text) {
   const examLineIdx = lines.findIndex(l => /Exam/i.test(l) && /Scheme/i.test(l));
   const examLine = examLineIdx !== -1 ? lines[examLineIdx] : 'KTU Result Analysis';
 
-  // Extract College Name from the top lines of the KTU PDF
   let collegeName = '';
   const collegeKeywordLine = lines.slice(0, 12).find(l =>
     /(College|Institute|School of Engineering|Academy|Campus)/i.test(l) &&
@@ -97,7 +179,6 @@ function parseKTUPdf(text) {
     }
   }
 
-  // Detect Regular Batch Year across 10 to 12 character KTU IDs
   const batchCounts = {};
   const regGlobalRegex = new RegExp(`\\b${KTU_ID_PATTERN}\\b`, 'g');
   const regMatches = text.match(regGlobalRegex) || [];
@@ -118,8 +199,7 @@ function parseKTUPdf(text) {
   let pendingCourseCode = null;
 
   const studentLineStartRegex = new RegExp(`^${KTU_ID_PATTERN}\\b`);
-  // And replace studentExtractRegex (around line 122) with:
-const studentExtractRegex = new RegExp(`^((?=[A-Z0-9]{10,13}\\b)[A-Z]{2,6}(\\d{2})[A-Z]{2,5}\\d{3})\\s+(.+)$`);
+  const studentExtractRegex = new RegExp(`^((?=[A-Z0-9]{10,13}\\b)[A-Z]{2,6}(\\d{2})[A-Z]{2,5}\\d{3})\\s+(.+)$`);
   const wrappedGradeLineRegex = new RegExp(`^${COURSE_CODE_PATTERN}\\s*\\(`);
   const soloCodeRegex = new RegExp(`^(${COURSE_CODE_PATTERN})$`);
   const courseDefRegex = new RegExp(`^(${COURSE_CODE_PATTERN})\\s+(.+)$`);
@@ -225,6 +305,7 @@ app.post('/analyze', upload.single('pdf_file'), async (req, res) => {
   try {
     const extractedText = await extractPdfText(req.file.path);
     const parsed = parseKTUPdf(extractedText);
+    parsed.excelCredits = EXCEL_CREDITS_CACHE[parsed.detectedScheme] || {};
     fs.unlinkSync(req.file.path);
     res.json(parsed);
   } catch (err) {
