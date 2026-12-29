@@ -360,6 +360,7 @@ function applyFilters() {
   const status = val('filterStatus');
   const regNo = val('filterRegNo').trim().toUpperCase();
   const course = val('filterCourse').trim().toUpperCase();
+  const onlyNamed = Boolean(document.getElementById('filterOnlyNamed')?.checked);
 
   currentRows = allRecords.filter(r => {
     if (exam && r.exam !== exam) return false;
@@ -369,6 +370,7 @@ function applyFilters() {
     if (status && r.status !== status) return false;
     if (regNo && !r.reg_no.includes(regNo)) return false;
     if (course && !r.course_code.includes(course)) return false;
+    if (onlyNamed && !studentNameMap.has(r.reg_no)) return false;
     return true;
   });
 
@@ -924,12 +926,17 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
+  document.getElementById('filterOnlyNamed')?.addEventListener('change', () => {
+    if (allRecords.length && hasSearched) applyFilters();
+  });
   document.getElementById('resetFiltersBtn')?.addEventListener('click', () => {
     ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
       .forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
+    const onlyNamedEl = document.getElementById('filterOnlyNamed');
+    if (onlyNamedEl) onlyNamedEl.checked = false;
     hasSearched = false;
     currentRows = [];
     renderTable([]);
@@ -976,3 +983,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderTable([]);
 });
+```[cite: 55, 56]
