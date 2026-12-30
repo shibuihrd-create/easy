@@ -206,7 +206,19 @@ async function processRollListFile() {
       `Loaded ${studentNameMap.size} student(s) from ${file.name}${metaSuffix}.`
     );
 
-    if (allRecords.length && hasSearched) applyFilters();
+    if (allRecords.length) {
+      allRecords = allRecords.filter(r => studentNameMap.has(r.reg_no));
+      populateDropdowns();
+      if (hasSearched) {
+        applyFilters();
+      } else {
+        renderTable([]);
+        setStatus(
+          'queryStatus',
+          `Filtered to ${allRecords.length} record(s) matching the Roll List. Click "Search" to display results.`
+        );
+      }
+    }
   } catch (err) {
     console.error('Failed to parse roll list:', err);
     setStatus('rollListStatus', `Failed to read roll list: ${err.message}`, true);
@@ -291,6 +303,9 @@ async function parseKtuPdf(file) {
 
   for (let i = 0; i < matches.length; i++) {
     const regNo = matches[i][1].toUpperCase();
+    if (studentNameMap.size > 0 && !studentNameMap.has(regNo)) {
+      continue;
+    }
     const start = matches[i].index + regNo.length;
     const end = i + 1 < matches.length ? matches[i + 1].index : cleanAll.length;
     const chunk = cleanAll.slice(start, end);
@@ -856,9 +871,12 @@ async function processSelectedPdfs() {
   }
 
   const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
+  const rollListNote = studentNameMap.size > 0
+    ? ` [Filtered to ${studentNameMap.size} Roll List student(s)]`
+    : '';
   setStatus(
     'uploadStatus',
-    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
+    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${rollListNote}${failedNote}`
   );
   hasSearched = false;
   currentRows = [];
@@ -976,3 +994,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderTable([]);
 });
+```[cite: 4]
+
+Save this as `app.js`, change `<script src="app.js?v=17"></script>` to `<script src="app.js?v=18"></script>` in `index.html`, and hard-refresh your browser (**Ctrl + Shift + R**)[cite: 5].
