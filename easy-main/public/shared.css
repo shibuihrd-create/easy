@@ -1,0 +1,42 @@
+/* Header, back button and phone rules shared by the module pages */
+.portal-header {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 5px solid #1e3a8a;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+  margin: 0 0 22px;
+  padding: 20px 28px;
+  text-align: left;
+}
+.portal-header .brand-title {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  line-height: 1.1;
+  margin: 0 0 8px;
+  color: #1e3a8a;
+}
+.portal-header .divider {
+  width: 120px;
+  height: 4px;
+  border-radius: 2px;
+  background: #1e3a8a;
+  margin: 0 0 10px;
+}
+.portal-header .brand-subtitle { margin: 0; color: #475569; font-weight: 500; }
+.page-title { font-size: 1.6rem; font-weight: 800; color: #1e3a8a; margin: 0 0 4px; }
+.page-lead { margin: 0 0 16px; color: #475569; }
+
+select, input[type="file"], input[type="text"] { max-width: 100%; }
+:focus-visible { outline: 3px solid #60a5fa; outline-offset: 2px; }
+
+@media (max-width: 768px) {
+  .portal-header { padding: 16px 18px; }
+  .filter-controls { gap: 12px; }
+  .filter-controls label, .class-builder-controls label { max-width: 100%; }
+  .filter-controls select { width: 100%; margin-left: 0; box-sizing: border-box; }
+  .tab-btn { padding: 10px 12px; }
+  .export-buttons { flex-wrap: wrap; }
+}
+@media print { .portal-header, .top-nav, .page-title, .page-lead { display: none !important; } }

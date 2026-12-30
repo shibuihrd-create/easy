@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multi-Exam Analysis — KTU SAMARTH</title>
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="../shared.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+</head>
+<body>
+<div class="container">
+  <div class="top-nav"><a href="../" class="back-btn">&larr; Back to Home</a></div>
+  <header class="portal-header">
+    <div class="brand-title">KTU SAMARTH</div>
+    <div class="divider"></div>
+    <p class="brand-subtitle">Student Academic Monitoring And Result Tracking Hub</p>
+  </header>
+  <h1 class="page-title">Multi-Exam Analysis</h1>
+  <p class="page-lead">Load result PDFs from several exams to follow backlogs, SGPA and CGPA.</p>
+  <main>
+    <nav class="main-tabs">
+      <button class="main-tab active" data-tab="tab-load">1. Load Files</button>
+      <button class="main-tab" data-tab="tab-credits">2. Credits</button>
+      <button class="main-tab" data-tab="tab-filter">3. Filter &amp; Backlogs</button>
+      <button class="main-tab" data-tab="tab-analysis">4. Pass % Analysis</button>
+      <button class="main-tab" data-tab="tab-student">5. Student Lookup</button>
+      <button class="main-tab" data-tab="tab-reports">6. Reports</button>
+    </nav>
+    <label class="scope-bar">
+      <input type="checkbox" id="rollOnly" disabled>
+      <span>Process only students in the uploaded roll list</span>
+      <span id="scopeInfo" class="note"></span>
+    </label>
+
+    <section id="tab-load" class="tab-panel active">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">KTU result PDFs</h2><span class="card-hint">Processed in your browser</span></div>
+        <label>Select a folder of result PDFs<input type="file" id="pdfInput" webkitdirectory multiple></label>
+        <p class="note">Or pick individual files:</p>
+        <input type="file" id="pdfSingle" accept=".pdf" multiple>
+        <div class="action-row"><button id="clearData" class="btn btn-secondary">Clear results</button></div>
+        <p id="uploadStatus" class="status-text" role="status"></p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Student roll list (optional)</h2><span class="card-hint">Excel, CSV or PDF with KTU ID and name</span></div>
+        <input type="file" id="rollInput" accept=".xlsx,.xls,.csv,.pdf">
+        <div class="action-row"><button id="clearRoll" class="btn btn-secondary">Clear roll list</button></div>
+        <p id="rollStatus" class="status-text" role="status"></p>
+      </div>
+    </section>
+
+    <section id="tab-credits" class="tab-panel">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Course credits for SGPA / CGPA</h2><span class="card-hint">Result PDFs do not contain credits</span></div>
+        <p class="note">Take credits from your scheme's curriculum. Enter 0 for courses that do not count (mandatory non-credit, or minor courses you want left out). Credits are remembered in this browser.</p>
+        <p id="creditStatus" class="status-text" role="status"></p>
+        <div class="action-row">
+          <div class="action-group"><button id="creditExport" class="btn btn-excel">Download credit sheet</button></div>
+        </div>
+        <div class="table-wrap boxed"><table><thead><tr><th>Code</th><th>Course name</th><th>Semester</th><th>Credits</th></tr></thead><tbody id="creditBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="tab-filter" class="tab-panel">
+      <div class="card">
+        <div class="filter-grid">
+          <label>Exam<select id="fExam"></select></label>
+          <label>Department<select id="fDept"></select></label>
+          <label>Batch<select id="fBatch"></select></label>
+          <label>Entry type<select id="fEntry"><option value="">All</option><option value="REGULAR">Regular</option><option value="LATERAL">Lateral Entry</option></select></label>
+          <label>Status<select id="fStatus"><option value="">All</option><option>PASS</option><option>FAIL</option><option>ABSENT</option><option>WITHHELD</option></select></label>
+          <label>Register no<input id="fReg"></label>
+          <label>Course code<input id="fCourse"></label>
+        </div>
+        <div class="action-row">
+          <div class="action-group"><button id="resetFilters" class="btn btn-secondary">Reset filters</button></div>
+          <div class="action-group"><button id="xlsxRows" class="btn btn-excel">Export Excel</button><button id="pdfRows" class="btn btn-pdf">Export PDF</button></div>
+        </div>
+      </div>
+      <p class="note">Filters choose which students and rows are shown. Backlog counts always use each student's full history.</p>
+      <div class="summary-grid" id="buckets"></div>
+      <div class="card" id="bucketPanel" hidden></div>
+      <div class="card"><h3 class="card-title">Subject-wise active backlogs</h3><div class="table-wrap" id="subjectBacklogs"></div></div>
+      <p id="queryStatus" class="status-text"></p>
+      <div class="table-card"><div class="table-wrap" id="results"></div></div>
+    </section>
+
+    <section id="tab-analysis" class="tab-panel">
+      <div class="card">
+        <div class="filter-grid">
+          <label>View<select id="aView">
+            <option value="sitting">Subject pass % in each exam</option>
+            <option value="subject">Subject pass % to date</option>
+            <option value="dept">Department-wise all-pass %</option>
+            <option value="batch">Batch-wise all-pass %</option>
+            <option value="grades">Grade distribution by subject</option>
+          </select></label>
+          <label>Exam<select id="aExam"></select></label>
+        </div>
+        <p class="note" id="aNote"></p>
+        <div class="table-wrap boxed" id="analysis"></div>
+        <div class="action-row"><button id="xlsxAnalysis" class="btn btn-excel">Export this view</button></div>
+      </div>
+    </section>
+
+    <section id="tab-student" class="tab-panel">
+      <div class="card">
+        <label>Student KTU ID or name<input id="lookup" list="studentOptions" placeholder="e.g. ADR24EC012"></label>
+        <datalist id="studentOptions"></datalist>
+        <div class="action-row"><div class="action-group"><button id="lookupBtn" class="btn btn-primary">Get details</button><button id="cardBtn" class="btn btn-pdf">Report card PDF</button></div></div>
+        <p id="lookupStatus" class="status-text"></p>
+        <div id="student"></div>
+      </div>
+    </section>
+
+    <section id="tab-reports" class="tab-panel">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Printable reports</h2><span class="card-hint">Covers the students in the current scope</span></div>
+        <div class="filter-grid">
+          <label>Department<select id="rDept"></select></label>
+          <label>Batch<select id="rBatch"></select></label>
+        </div>
+        <div class="action-row"><div class="action-group">
+          <button id="advisorPdf" class="btn btn-pdf">Advisor summary (PDF)</button>
+          <button id="advisorXlsx" class="btn btn-excel">Advisor summary (Excel)</button>
+          <button id="allCards" class="btn btn-primary">All report cards (PDF)</button>
+        </div></div>
+        <p id="reportStatus" class="status-text"></p>
+      </div>
+    </section>
+  </main>
+  <footer class="portal-footer"><p>KTU SAMARTH &middot; Client-side report generator. Unofficial: verify against KTU grade cards.</p></footer>
+</div>
+<script src="app.js?v=21"></script>
+</body>
+</html>
