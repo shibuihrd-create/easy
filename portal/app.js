@@ -976,6 +976,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderTable([]);
 });
-```[cite: 4]
-
-After saving this as `app.js`, press **Ctrl + Shift + R** in your browser to do a hard refresh and verify everything works cleanly again.
