@@ -291,6 +291,12 @@ async function parseKtuPdf(file) {
 
   for (let i = 0; i < matches.length; i++) {
     const regNo = matches[i][1].toUpperCase();
+
+    // If a Roll List is loaded, extract data ONLY for students in the roll list
+    if (studentNameMap.size > 0 && !studentNameMap.has(regNo)) {
+      continue;
+    }
+
     const start = matches[i].index + regNo.length;
     const end = i + 1 < matches.length ? matches[i + 1].index : cleanAll.length;
     const chunk = cleanAll.slice(start, end);
@@ -856,9 +862,12 @@ async function processSelectedPdfs() {
   }
 
   const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
+  const rollListNote = studentNameMap.size > 0
+    ? ` [Filtered to ${studentNameMap.size} Roll List student(s)]`
+    : '';
   setStatus(
     'uploadStatus',
-    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
+    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${rollListNote}${failedNote}`
   );
   hasSearched = false;
   currentRows = [];
@@ -976,3 +985,4 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderTable([]);
 });
+```[cite: 10]
