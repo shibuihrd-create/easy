@@ -205,16 +205,27 @@ function buildCourse(attempts) {
   };
 }
 
+// An exact code wins. Otherwise match 2024-scheme patterns from the credit sheet:
+// XX stands for the branch code, a final N for the elective choice.
+function creditOf(code) {
+  if (credits[code] !== undefined) return credits[code];
+  const values = new Set(Object.keys(credits)
+    .filter(k => /XX|N$/.test(k) && new RegExp(`^${k.replace('XX', '[A-Z]{2}').replace(/N$/, '[A-Z0-9]')}$`).test(code))
+    .map(k => credits[k]));
+  return values.size === 1 ? [...values][0] : undefined;
+}
+
 function gpa(courses) {
   let points = 0, total = 0;
   const missing = [];
   let withheld = false;
   courses.forEach(c => {
-    if (credits[c.code] === 0 || c.grade === 'PASS') return;
+    const credit = creditOf(c.code);
+    if (credit === 0 || c.grade === 'PASS') return;
     if (c.status === 'WITHHELD') { withheld = true; return; }
-    if (credits[c.code] === undefined) { missing.push(c.code); return; }
-    points += credits[c.code] * (GRADE_POINTS[c.grade] ?? 0);
-    total += credits[c.code];
+    if (credit === undefined) { missing.push(c.code); return; }
+    points += credit * (GRADE_POINTS[c.grade] ?? 0);
+    total += credit;
   });
   const ok = !missing.length && !withheld && total > 0;
   return { value: ok ? points / total : null, points, total, missing, withheld };
@@ -461,7 +472,7 @@ function courseList() {
 
 function renderCredits() {
   $('creditBody').innerHTML = courseList().map(([code, c]) =>
-    `<tr><td>${code}</td><td>${esc(c.name)}</td><td>${c.sem}</td><td><input class="credit-input" type="number" min="0" max="20" step="0.5" data-code="${code}" value="${credits[code] ?? ''}" aria-label="Credits for ${code}"></td></tr>`
+    `<tr><td>${code}</td><td>${esc(c.name)}</td><td>${c.sem}</td><td><input class="credit-input" type="number" min="0" max="20" step="0.5" data-code="${code}" value="${creditOf(code) ?? ''}" aria-label="Credits for ${code}"></td></tr>`
   ).join('') || '<tr><td colspan="4">Load result PDFs first.</td></tr>';
 }
 
@@ -469,18 +480,26 @@ async function importCredits(file) {
   if (!file) return;
   try {
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    let n = 0;
-    XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).forEach(row => {
-      const cells = row.map(c => String(c).trim());
-      const i = cells.findIndex(c => /^(\d{2})?[A-Z]{2,6}\d{3}$/i.test(c));
-      const value = cells[cells.length - 1];
-      if (i === -1 || i === cells.length - 1 || value === '' || !(Number(value) >= 0 && Number(value) <= 20)) return;
-      credits[cells[i].toUpperCase()] = Number(value);
-      n++;
+    const found = {};
+    wb.SheetNames.forEach(sheet => {
+      XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: '' }).forEach(row => {
+        // Ignore empty cells: the credit is the last filled cell after the course code.
+        const cells = row.map(c => String(c).replace(/\s+/g, '')).filter(Boolean);
+        const i = cells.findIndex(c => /^(\d{2})?[A-Z]{2,6}\d{2}[\dN]$/i.test(c));
+        if (i === -1 || i === cells.length - 1) return;
+        const value = Number(cells[cells.length - 1]);
+        if (value >= 0 && value <= 20) found[cells[i].toUpperCase()] = value;
+      });
     });
+    const n = Object.keys(found).length;
+    Object.assign(credits, found);
     saveCredits();
-    setStatus('creditStatus', `Imported credits for ${n} course(s).`, !n);
     refresh();
+    const missing = courseList().map(([code]) => code).filter(code => creditOf(code) === undefined);
+    setStatus('creditStatus', n
+      ? `Extracted credits for ${n} course code(s) from ${file.name}.` +
+        (records.length ? (missing.length ? ` Not in the file: ${missing.join(', ')}` : ' All loaded courses have credits.') : '')
+      : `No course codes with credits found in ${file.name}.`, !n);
   } catch (err) {
     setStatus('creditStatus', `Could not read the file: ${err.message}`, true);
   }
@@ -529,7 +548,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   on('creditInput', 'change', e => importCredits(e.target.files[0]));
   on('creditExport', 'click', () => saveSheets('KTU_course_credits.xlsx', {
-    Credits: [['Code', 'Course name', 'Semester', 'Credits'], ...courseList().map(([c, x]) => [c, x.name, x.sem, credits[c] ?? ''])]
+    Credits: [['Code', 'Course name', 'Semester', 'Credits'], ...courseList().map(([c, x]) => [c, x.name, x.sem, creditOf(c) ?? ''])]
   }));
   on('creditBody', 'change', e => {
     const code = e.target.dataset.code, v = e.target.value;
