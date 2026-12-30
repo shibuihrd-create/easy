@@ -5,12 +5,14 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 // KTU grade points (B.Tech 2019 and 2024). LP appears in some 2019-scheme results.
 const GRADE_POINTS = { S: 10, 'A+': 9, A: 8.5, 'B+': 8, B: 7.5, 'C+': 7, C: 6.5, D: 6, P: 5.5, LP: 4, F: 0, FE: 0, I: 0, AB: 0 };
 const REG = 'L?[A-Z]{3}\\d{2}[A-Z]{2}\\d{3}';
-const CREDIT_KEY = 'samarth-credits';
+const CREDIT_FILE = 'KTU_Course_Credits.xlsx';
+const CREDIT_KEY = 'samarth-credit-edits';   // only values typed in the Credits tab
 
 let records = [];
 let roll = new Map();               // regNo -> { rollNo, name }
 let rollMeta = { className: '', advisor: '' };
-let credits = {};
+let credits = {};                   // typed by hand; these override the file
+let fileCredits = {};               // read from CREDIT_FILE
 let model = new Map();              // regNo -> student profile (scope applied)
 let bucket = null;
 let analysisRows = [];
@@ -208,10 +210,11 @@ function buildCourse(attempts) {
 // An exact code wins. Otherwise match 2024-scheme patterns from the credit sheet:
 // XX stands for the branch code, a final N for the elective choice.
 function creditOf(code) {
-  if (credits[code] !== undefined) return credits[code];
-  const values = new Set(Object.keys(credits)
+  const all = { ...fileCredits, ...credits };
+  if (all[code] !== undefined) return all[code];
+  const values = new Set(Object.keys(all)
     .filter(k => /XX|N$/.test(k) && new RegExp(`^${k.replace('XX', '[A-Z]{2}').replace(/N$/, '[A-Z0-9]')}$`).test(code))
-    .map(k => credits[k]));
+    .map(k => all[k]));
   return values.size === 1 ? [...values][0] : undefined;
 }
 
@@ -476,33 +479,42 @@ function renderCredits() {
   ).join('') || '<tr><td colspan="4">Load result PDFs first.</td></tr>';
 }
 
-async function importCredits(file) {
-  if (!file) return;
-  try {
-    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-    const found = {};
-    wb.SheetNames.forEach(sheet => {
-      XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: '' }).forEach(row => {
-        // Ignore empty cells: the credit is the last filled cell after the course code.
-        const cells = row.map(c => String(c).replace(/\s+/g, '')).filter(Boolean);
-        const i = cells.findIndex(c => /^(\d{2})?[A-Z]{2,6}\d{2}[\dN]$/i.test(c));
-        if (i === -1 || i === cells.length - 1) return;
-        const value = Number(cells[cells.length - 1]);
-        if (value >= 0 && value <= 20) found[cells[i].toUpperCase()] = value;
-      });
+function readCreditSheet(buffer) {
+  const wb = XLSX.read(buffer, { type: 'array' });
+  const found = {};
+  wb.SheetNames.forEach(sheet => {
+    XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: '' }).forEach(row => {
+      // Ignore empty cells: the credit is the last filled cell after the course code.
+      const cells = row.map(c => String(c).replace(/\s+/g, '')).filter(Boolean);
+      const i = cells.findIndex(c => /^(\d{2})?[A-Z]{2,6}\d{2}[\dN]$/i.test(c));
+      if (i === -1 || i === cells.length - 1) return;
+      const value = Number(cells[cells.length - 1]);
+      if (value >= 0 && value <= 20) found[cells[i].toUpperCase()] = value;
     });
-    const n = Object.keys(found).length;
-    Object.assign(credits, found);
-    saveCredits();
-    refresh();
-    const missing = courseList().map(([code]) => code).filter(code => creditOf(code) === undefined);
-    setStatus('creditStatus', n
-      ? `Extracted credits for ${n} course code(s) from ${file.name}.` +
-        (records.length ? (missing.length ? ` Not in the file: ${missing.join(', ')}` : ' All loaded courses have credits.') : '')
-      : `No course codes with credits found in ${file.name}.`, !n);
-  } catch (err) {
-    setStatus('creditStatus', `Could not read the file: ${err.message}`, true);
+  });
+  return found;
+}
+
+// Looks beside index.html first, then one folder up, then the site root.
+async function loadCreditFile() {
+  if (location.protocol === 'file:') {
+    return setStatus('creditStatus', `${CREDIT_FILE} can only be read when the site is opened from a web server, not by double-clicking index.html.`, true);
   }
+  setStatus('creditStatus', `Reading ${CREDIT_FILE}...`);
+  for (const path of [CREDIT_FILE, `../${CREDIT_FILE}`, `/${CREDIT_FILE}`]) {
+    try {
+      const res = await fetch(path, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const found = readCreditSheet(await res.arrayBuffer());
+      if (!Object.keys(found).length) continue;
+      fileCredits = found;
+      setStatus('creditStatus', `Credits for ${Object.keys(found).length} course code(s) loaded from ${CREDIT_FILE}.`);
+      return refresh();
+    } catch (err) {
+      console.error(`Could not read ${path}:`, err);
+    }
+  }
+  setStatus('creditStatus', `Could not load ${CREDIT_FILE}. Upload it to the same folder as index.html, with that exact name.`, true);
 }
 
 /* ---------- Wiring ---------- */
@@ -546,7 +558,6 @@ document.addEventListener('DOMContentLoaded', () => {
   on('clearRoll', 'click', () => { roll = new Map(); rollMeta = { className: '', advisor: '' }; $('rollInput').value = ''; setStatus('rollStatus', ''); refresh(); });
   on('rollOnly', 'change', () => refresh());
 
-  on('creditInput', 'change', e => importCredits(e.target.files[0]));
   on('creditExport', 'click', () => saveSheets('KTU_course_credits.xlsx', {
     Credits: [['Code', 'Course name', 'Semester', 'Credits'], ...courseList().map(([c, x]) => [c, x.name, x.sem, creditOf(c) ?? ''])]
   }));
@@ -632,4 +643,5 @@ document.addEventListener('DOMContentLoaded', () => {
   })));
 
   refresh();
+  loadCreditFile();
 });
