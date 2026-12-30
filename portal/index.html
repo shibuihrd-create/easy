@@ -51,17 +51,13 @@
         <div class="action-row"><button id="clearRoll" class="btn btn-secondary">Clear roll list</button></div>
         <p id="rollStatus" class="status-text" role="status"></p>
       </div>
-      <div class="card">
-        <div class="card-header"><h2 class="card-title">Course credits (for SGPA / CGPA)</h2><span class="card-hint">Excel or CSV with Course ID and Credits</span></div>
-        <input type="file" id="creditInput" accept=".xlsx,.xls,.csv">
-        <p id="creditStatus" class="status-text" role="status"></p>
-      </div>
     </section>
 
     <section id="tab-credits" class="tab-panel">
       <div class="card">
         <div class="card-header"><h2 class="card-title">Course credits for SGPA / CGPA</h2><span class="card-hint">Result PDFs do not contain credits</span></div>
         <p class="note">Take credits from your scheme's curriculum. Enter 0 for courses that do not count (mandatory non-credit, or minor courses you want left out). Credits are remembered in this browser.</p>
+        <p id="creditStatus" class="status-text" role="status"></p>
         <div class="action-row">
           <div class="action-group"><button id="creditExport" class="btn btn-excel">Download credit sheet</button></div>
         </div>
@@ -139,6 +135,6 @@
   </main>
   <footer class="portal-footer"><p>KTU SAMARTH &middot; Client-side report generator. Unofficial: verify against KTU grade cards.</p></footer>
 </div>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
