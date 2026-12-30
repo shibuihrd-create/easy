@@ -1,978 +1,616 @@
+'use strict';
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-let allRecords = [];
-let currentRows = [];
-let hasSearched = false;
-let studentNameMap = new Map();
-let rollListMeta = { className: '', facultyAdvisor: '' };
-let studentRollMap = new Map(); // regNo -> { rollNo, name }
-let studentSemesterData = new Map();
-let studentSortedSemesters = [];
-let backlogBuckets = {
-  '0': [],
-  '1': [],
-  '2': [],
-  '3': [],
-  '4': [],
-  '5': [],
-  '6+': []
-};
-let studentBacklogSubjects = new Map(); // regNo -> ["CODE1 (Grade)", ...]
+// KTU grade points (B.Tech 2019 and 2024). LP appears in some 2019-scheme results.
+const GRADE_POINTS = { S: 10, 'A+': 9, A: 8.5, 'B+': 8, B: 7.5, 'C+': 7, C: 6.5, D: 6, P: 5.5, LP: 4, F: 0, FE: 0, I: 0, AB: 0 };
+const REG = 'L?[A-Z]{3}\\d{2}[A-Z]{2}\\d{3}';
+const CREDIT_KEY = 'samarth-credits';
 
-function switchMainTab(tabId) {
-  document.querySelectorAll('.main-tab').forEach(btn => {
-    const isActive = btn.dataset.tab === tabId;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-  });
-  document.querySelectorAll('.tab-panel').forEach(panel => {
-    panel.classList.toggle('active', panel.id === tabId);
-  });
-}
+let records = [];
+let roll = new Map();               // regNo -> { rollNo, name }
+let rollMeta = { className: '', advisor: '' };
+let credits = {};
+let model = new Map();              // regNo -> student profile (scope applied)
+let bucket = null;
+let analysisRows = [];
+
+try { credits = JSON.parse(localStorage.getItem(CREDIT_KEY)) || {}; } catch (e) { credits = {}; }
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
+const two = n => (n == null ? '-' : n.toFixed(2));
+const uniq = a => [...new Set(a)].sort();
+const semNo = s => (/^S\d$/.test(s) ? Number(s[1]) : 99);
+const nameOf = reg => roll.get(reg)?.name || '';
 
 function setStatus(id, msg, isError = false) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  el.textContent = msg;
-  el.style.color = isError ? '#b91c1c' : '#1e3a8a';
+  $(id).textContent = msg;
+  $(id).style.color = isError ? '#b91c1c' : '#1e3a8a';
 }
 
-function getAllPdfFiles(fileList) {
-  const all = Array.from(fileList || []);
-  const matched = [];
-  const skipped = [];
+function table(head, rows, empty = 'Nothing to show.') {
+  if (!rows.length) return `<p class="note" style="padding:12px">${esc(empty)}</p>`;
+  return `<table><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+    rows.map(r => `<tr>${r.map(c => `<td>${c && c.html !== undefined ? c.html : esc(c)}</td>`).join('')}</tr>`).join('')
+  }</tbody></table>`;
+}
 
-  for (const f of all) {
-    const lowerName = f.name.toLowerCase();
-    const isPdf = f.type === 'application/pdf' || lowerName.endsWith('.pdf');
-    if (isPdf) {
-      matched.push(f);
-    } else {
-      skipped.push(f.webkitRelativePath || f.name);
-    }
+/* ---------- Parsing ---------- */
+
+async function pdfPages(file) {
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const content = await (await pdf.getPage(i)).getTextContent();
+    pages.push(content.items.map(item => item.str).join(' '));
   }
-
-  console.log(
-    `Folder scan: ${all.length} total files, ${matched.length} PDF(s) found, ${skipped.length} non-PDF file(s) skipped.`
-  );
-  return { matched, skipped };
+  return pages;
 }
 
-function saveStudentDetail(regNoRaw, nameRaw, rollNoRaw = '') {
-  const regText = String(regNoRaw || '').toUpperCase().replace(/\s+/g, '');
-  const regMatch = regText.match(/(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})/);
-  const name = String(nameRaw || '').replace(/\s+/g, ' ').trim();
-  const rollNo = String(rollNoRaw || '').trim();
-
-  if (regMatch && name && name.length >= 2) {
-    const regNo = regMatch[1];
-    studentNameMap.set(regNo, name);
-    studentRollMap.set(regNo, { rollNo, name });
-    return true;
-  }
-  return false;
-}
-
-async function processRollListFile() {
-  const input = document.getElementById('rollListInput');
-  const file = input?.files?.[0];
-  if (!file) {
-    setStatus('rollListStatus', 'Please select a Roll List file (.xlsx, .xls, .csv, or .pdf) first.', true);
-    return;
-  }
-
-  const lowerName = file.name.toLowerCase();
-  setStatus('rollListStatus', `Reading ${file.name}...`);
-  studentNameMap = new Map();
-  studentRollMap = new Map();
-  rollListMeta = { className: '', facultyAdvisor: '' };
-
-  try {
-    if (lowerName.endsWith('.pdf') || file.type === 'application/pdf') {
-      const buffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-      let fullText = '';
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const content = await page.getTextContent();
-        fullText += ' ' + content.items.map(item => item.str).join(' ');
-      }
-      const cleanText = fullText.replace(/\s+/g, ' ').trim();
-      const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/gi;
-      const matches = [...cleanText.matchAll(regRegex)];
-
-      for (let i = 0; i < matches.length; i++) {
-        const regNo = matches[i][1].toUpperCase();
-        const start = matches[i].index + regNo.length;
-        const end = i + 1 < matches.length ? matches[i + 1].index : Math.min(cleanText.length, start + 60);
-        const rawChunk = cleanText.slice(start, end).trim();
-        const nameMatch = rawChunk.match(/^[\s,:-]*([A-Za-z][A-Za-z.\s]{1,50})/);
-        if (nameMatch) {
-          saveStudentDetail(regNo, nameMatch[1]);
-        }
-      }
-    } else {
-      if (typeof XLSX === 'undefined') {
-        setStatus('rollListStatus', 'XLSX library failed to load. Check internet connection.', true);
-        return;
-      }
-
-      const buffer = await file.arrayBuffer();
-      const wb = XLSX.read(buffer, { type: 'array' });
-
-      wb.SheetNames.forEach(sheetName => {
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
-        let rollCol = -1;
-        let regCol = -1;
-        let nameCol = -1;
-
-        rows.forEach(row => {
-          const cells = row.map(c => String(c ?? '').replace(/\s+/g, ' ').trim());
-          if (!cells.some(Boolean)) return;
-
-          const rowJoinedLower = cells.join(' ').toLowerCase();
-
-          // 1. Metadata rows
-          if (rowJoinedLower.includes('class name') && cells[1] && !/uni\s*reg/i.test(cells[1])) {
-            rollListMeta.className = cells[1];
-            return;
-          }
-          if (rowJoinedLower.includes('faculty advisor') && cells[1]) {
-            rollListMeta.facultyAdvisor = cells[1].replace(/,\s*$/, '').trim();
-            return;
-          }
-
-          // 2. Header row detection (Roll No | Uni Reg No | Name)
-          const detectedRegIdx = cells.findIndex(c => /uni\s*reg|reg\s*no|register|ktu\s*id/i.test(c));
-          const detectedNameIdx = cells.findIndex(c => /\bname\b/i.test(c));
-          if (detectedRegIdx !== -1 && detectedNameIdx !== -1) {
-            regCol = detectedRegIdx;
-            nameCol = detectedNameIdx;
-            rollCol = cells.findIndex(c => /roll\s*no|sl\s*no/i.test(c));
-            return;
-          }
-
-          // 3. Try detected columns first
-          if (regCol !== -1 && nameCol !== -1) {
-            const rollNo = rollCol !== -1 ? cells[rollCol] : '';
-            if (saveStudentDetail(cells[regCol], cells[nameCol], rollNo)) {
-              return;
-            }
-          }
-
-          // 4. Fallback: find any KTU ID anywhere in the row
-          const regIdx = cells.findIndex(c => /L?[A-Z]{3}\d{2}[A-Z]{2}\d{3}/i.test(c.replace(/\s+/g, '')));
-          if (regIdx === -1) return;
-
-          const rollNo = regIdx > 0 && /^\d+$/.test(cells[regIdx - 1]) ? cells[regIdx - 1] : '';
-          let name = '';
-          for (let j = regIdx + 1; j < cells.length; j++) {
-            if (cells[j] && /[A-Za-z]{2,}/.test(cells[j])) {
-              name = cells[j];
-              break;
-            }
-          }
-          if (!name && regIdx > 0 && /[A-Za-z]{2,}/.test(cells[regIdx - 1])) {
-            name = cells[regIdx - 1];
-          }
-          saveStudentDetail(cells[regIdx], name, rollNo);
-        });
-      });
-    }
-
-    console.log('Roll List parsed:', {
-      meta: rollListMeta,
-      count: studentRollMap.size,
-      sample: [...studentRollMap.entries()].slice(0, 5)
-    });
-
-    if (!studentNameMap.size) {
-      setStatus(
-        'rollListStatus',
-        `No KTU ID / student name pairs found in "${file.name}". Open browser Console (F12) for details.`,
-        true
-      );
-      return;
-    }
-
-    const metaParts = [];
-    if (rollListMeta.className) metaParts.push(`Class: ${rollListMeta.className}`);
-    if (rollListMeta.facultyAdvisor) metaParts.push(`Advisor: ${rollListMeta.facultyAdvisor}`);
-    const metaSuffix = metaParts.length ? ` (${metaParts.join(' · ')})` : '';
-
-    setStatus(
-      'rollListStatus',
-      `Loaded ${studentNameMap.size} student(s) from ${file.name}${metaSuffix}.`
-    );
-
-    if (allRecords.length && hasSearched) applyFilters();
-  } catch (err) {
-    console.error('Failed to parse roll list:', err);
-    setStatus('rollListStatus', `Failed to read roll list: ${err.message}`, true);
-  }
-}
-
-function classifyAttemptType(examName = '') {
-  const lower = examName.toLowerCase();
-  if (lower.includes('revaluation') || lower.includes('rv')) return 'Revaluation';
-  if (lower.includes('(s)') || lower.includes('supple') || lower.includes('supplementary')) return 'Supplementary';
-  return 'Regular';
-}
-
-function extractSemester(examName = '') {
-  const match = examName.match(/\bS([1-8])\b/i);
-  return match ? `S${match[1]}` : 'Other';
-}
-
-function getSemesterOrder(sem) {
-  const m = sem.match(/^S(\d)$/);
-  return m ? parseInt(m[1], 10) : 99;
+function examInfo(exam) {
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const found = [...exam.toLowerCase().matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,.-]*(20\d\d)/g)].pop();
+  const year = found ? Number(found[2]) : Number((exam.match(/20\d\d/g) || [0]).pop());
+  const month = found ? months.indexOf(found[1]) + 1 : 0;
+  const reval = /revaluation|\brv\b/i.test(exam);
+  const supple = /\(\s*S\b|supple/i.test(exam);
+  const sem = exam.match(/\bS([1-8])\b/i);
+  return {
+    order: year * 1000 + month * 10 + (reval ? 1 : 0),
+    type: reval ? 'Revaluation' : supple ? 'Supplementary' : 'Regular',
+    sem: sem ? `S${sem[1]}` : 'Other'
+  };
 }
 
 async function parseKtuPdf(file) {
-  const buffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
-  let fullText = '';
-  let page1Text = '';
+  const pages = await pdfPages(file);
+  const tbp = /\*?\s*TBP\s*[-–—]?\s*To\s+Be\s+Published\s+Soon/gi;
+  const p1 = (pages[0] || '').replace(tbp, ' ').replace(/\s+/g, ' ').trim();
+  const all = pages.join(' ').replace(tbp, ' ').replace(/\s+/g, ' ')
+    .replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').replace(/([A-Z])\s*\+/g, '$1+')
+    .replace(/\(\s*No\s+change\s*\)/gi, '').trim();
 
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const content = await page.getTextContent();
-    const pageText = content.items.map(item => item.str).join(' ');
-    if (i === 1) page1Text = pageText;
-    fullText += ' ' + pageText;
+  const examMatch = p1.match(/(?:Revaluation\s+Result\s*[-–—]?\s*)?(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8][^.]*?\d{4}(?:\s*\([^)]+\))*/i);
+  const exam = examMatch ? examMatch[0].trim() : file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+
+  const names = {};
+  const courseRow = new RegExp(`\\b((?:\\d{2})?[A-Z]{2,6}\\d{3})\\s+([A-Z][A-Z0-9\\s&.,()/-]{3,80}?)(?=\\s+(?:(?:\\d{2})?[A-Z]{2,6}\\d{3}\\s+[A-Z]|Register No\\b|\\b${REG}\\b))`, 'g');
+  for (const m of all.matchAll(courseRow)) {
+    if (!names[m[1]] && !m[2].includes('(')) names[m[1]] = m[2].trim();
   }
 
-  // Normalize whitespace, remove "*TBP -To Be Published Soon" & "(No change)"
-  const tbpRegex = /\*?\s*TBP\s*[-–—]?\s*To\s+Be\s+Published\s+Soon/gi;
-  const noChangeRegex = /\(\s*No\s+change\s*\)/gi;
-
-  const cleanP1 = page1Text
-    .replace(tbpRegex, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const cleanAll = fullText
-    .replace(tbpRegex, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/\(\s+/g, '(')
-    .replace(/\s+\)/g, ')')
-    .replace(/([A-Z])\s*\+/g, '$1+')
-    .replace(noChangeRegex, '')
-    .trim();
-
-  // 1. Auto-detect Exam Name (including "Revaluation Result-" prefix if present)
-  const examMatch = cleanP1.match(
-    /(?:Revaluation\s+Result\s*[-–—]?\s*)?(B\.?\s*Tech|M\.?\s*Tech|B\.?\s*Arch|MCA)\s+S[1-8][^.]*?\d{4}(?:\s*\([^)]+\))*/i
-  );
-  const examName = examMatch
-    ? examMatch[0].trim()
-    : file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
-
-  // 2. Course Code -> Course Name mapping (supports 2019 & 2024 Scheme codes)
-  const courseMap = {};
-  const courseTableRegex =
-    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s+([A-Z][A-Z0-9\s&.,()/-]{3,80}?)(?=\s+(?:(?:\d{2})?[A-Z]{2,6}\d{3}\s+[A-Z]|Register No\b|\bL?[A-Z]{3}\d{2}[A-Z]{2}\d{3}\b))/g;
-  for (const cm of cleanAll.matchAll(courseTableRegex)) {
-    const code = cm[1].toUpperCase();
-    const name = cm[2].replace(/\s+/g, ' ').trim();
-    if (!courseMap[code] && !name.includes('(')) {
-      courseMap[code] = name;
-    }
-  }
-
-  // 3. Regular & Lateral Entry register numbers & grades (LP treated as PASS)
-  const regRegex = /\b(L?[A-Z]{3}\d{2}[A-Z]{2}\d{3})\b/g;
-  const courseGradeRegex =
-    /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|LP|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
-
-  const records = [];
-  const matches = [...cleanAll.matchAll(regRegex)];
-
-  for (let i = 0; i < matches.length; i++) {
-    const regNo = matches[i][1].toUpperCase();
-    const start = matches[i].index + regNo.length;
-    const end = i + 1 < matches.length ? matches[i + 1].index : cleanAll.length;
-    const chunk = cleanAll.slice(start, end);
-
-    const entryType = regNo.startsWith('L') ? 'LATERAL' : 'REGULAR';
-    const deptMatch = regNo.match(/^L?[A-Z]{3}(\d{2})([A-Z]{2})/);
-    const batch = deptMatch ? `20${deptMatch[1]}` : 'UNKNOWN';
-    const department = deptMatch ? deptMatch[2] : 'UNKNOWN';
-
-    const seen = new Set();
-    for (const gm of chunk.matchAll(courseGradeRegex)) {
-      const courseCode = gm[1].toUpperCase();
-      if (seen.has(courseCode)) continue;
-      seen.add(courseCode);
-
-      const rawGrade = gm[2].toUpperCase();
+  const out = [];
+  const students = [...all.matchAll(new RegExp(`\\b(${REG})\\b`, 'g'))];
+  const gradeRe = /\b((?:\d{2})?[A-Z]{2,6}\d{3})\s*\(\s*(O|S|A\+|A|B\+|B|C\+|C|D|P|LP|F|FE|I|Absent|AB|Withheld|WH|Pass)\s*\)/gi;
+  students.forEach((m, i) => {
+    const reg = m[1];
+    const chunk = all.slice(m.index + reg.length, i + 1 < students.length ? students[i + 1].index : all.length);
+    const parts = reg.match(/^L?[A-Z]{3}(\d{2})([A-Z]{2})/);
+    for (const g of chunk.matchAll(gradeRe)) {
+      let grade = g[2].toUpperCase();
       let status = 'PASS';
-      let grade = rawGrade;
-
-      if (['F', 'FE', 'I'].includes(rawGrade)) {
-        status = 'FAIL';
-      } else if (['ABSENT', 'AB'].includes(rawGrade)) {
-        status = 'ABSENT';
-        grade = 'AB';
-      } else if (['WITHHELD', 'WH'].includes(rawGrade)) {
-        status = 'WITHHELD';
-        grade = 'WH';
-      }
-
-      records.push({
-        reg_no: regNo,
-        entry_type: entryType,
-        department,
-        batch,
-        exam: examName,
-        course_code: courseCode,
-        course_name: courseMap[courseCode] || '',
-        grade,
-        status
+      if (['F', 'FE', 'I'].includes(grade)) status = 'FAIL';
+      else if (grade === 'ABSENT' || grade === 'AB') { status = 'ABSENT'; grade = 'AB'; }
+      else if (grade === 'WITHHELD' || grade === 'WH') { status = 'WITHHELD'; grade = 'WH'; }
+      const code = g[1].toUpperCase();
+      out.push({
+        reg_no: reg, entry_type: reg.startsWith('L') ? 'LATERAL' : 'REGULAR',
+        department: parts[2], batch: `20${parts[1]}`, exam,
+        course_code: code, course_name: names[code] || '', grade, status
       });
     }
-  }
-
-  return { examName, records, sampleText: cleanAll.slice(0, 220) };
+  });
+  return out;
 }
 
-function populateDropdowns() {
-  const fill = (id, label, items) => {
-    const sel = document.getElementById(id);
-    if (!sel) return;
-    sel.innerHTML = `<option value="">${label}</option>`;
-    items.forEach(item => sel.add(new Option(item, item)));
-  };
-
-  fill('filterExam', 'All Exams', [...new Set(allRecords.map(r => r.exam))].sort());
-  fill('filterDept', 'All Departments', [...new Set(allRecords.map(r => r.department))].sort());
-  fill('filterBatch', 'All Batches', [...new Set(allRecords.map(r => r.batch))].sort());
-}
-
-function applyFilters() {
-  hasSearched = true;
-  const val = id => (document.getElementById(id)?.value || '');
-  const exam = val('filterExam');
-  const dept = val('filterDept');
-  const batch = val('filterBatch');
-  const entry = val('filterEntry');
-  const status = val('filterStatus');
-  const regNo = val('filterRegNo').trim().toUpperCase();
-  const course = val('filterCourse').trim().toUpperCase();
-
-  currentRows = allRecords.filter(r => {
-    if (exam && r.exam !== exam) return false;
-    if (dept && r.department !== dept) return false;
-    if (batch && r.batch !== batch) return false;
-    if (entry && r.entry_type !== entry) return false;
-    if (status && r.status !== status) return false;
-    if (regNo && !r.reg_no.includes(regNo)) return false;
-    if (course && !r.course_code.includes(course)) return false;
-    return true;
-  });
-
-  renderTable(currentRows);
-  setStatus(
-    'queryStatus',
-    allRecords.length ? `Showing ${currentRows.length} of ${allRecords.length} record(s).` : ''
-  );
-}
-
-function showBacklogBucket(bucketKey) {
-  const panel = document.getElementById('backlogIdsPanel');
-  const titleEl = document.getElementById('backlogIdsTitle');
-  const listEl = document.getElementById('backlogIdsList');
-  if (!panel || !titleEl || !listEl) return;
-
-  document.querySelectorAll('#summaryGrid .stat-card').forEach(card => {
-    card.classList.toggle('active-bucket', card.dataset.bucket === bucketKey);
-  });
-
-  const ids = (backlogBuckets[bucketKey] || []).slice().sort();
-  const labelMap = {
-    '0': 'All Pass',
-    '1': '1 Backlog',
-    '2': '2 Backlogs',
-    '3': '3 Backlogs',
-    '4': '4 Backlogs',
-    '5': '5 Backlogs',
-    '6+': '≥6 Backlogs'
-  };
-
-  titleEl.textContent = `${labelMap[bucketKey] || bucketKey} — ${ids.length} Student(s)`;
-  listEl.innerHTML = '';
-
-  if (!ids.length) {
-    listEl.innerHTML = '<span style="color:#64748b; font-size:0.9rem;">No students in this category.</span>';
-  } else {
-    const frag = document.createDocumentFragment();
-    ids.forEach(regNo => {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'id-chip';
-
-      const info = studentRollMap.get(regNo);
-      const studentLabel = info
-        ? `${info.rollNo ? `#${info.rollNo} · ` : ''}${regNo} — ${info.name}`
-        : regNo;
-
-      const subjects = studentBacklogSubjects.get(regNo) || [];
-      const subjectsHtml = subjects.length
-        ? `<span class="chip-subjects">| Backlogs: ${subjects.join(', ')}</span>`
-        : '';
-
-      chip.innerHTML = `<span class="chip-student">${studentLabel}</span>${subjectsHtml}`;
-      chip.title = `View ${(info && info.name) || regNo} details in Tab 3`;
-      chip.addEventListener('click', () => {
-        const inp = document.getElementById('studentLookupInput');
-        if (inp) inp.value = regNo;
-        switchMainTab('tab-student');
-        lookupStudentDetails();
-      });
-      frag.appendChild(chip);
-    });
-    listEl.appendChild(frag);
-  }
-
-  panel.style.display = 'block';
-}
-
-function renderTable(rows) {
-  const tbody = document.getElementById('resultsTableBody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-
-  // Reset backlog buckets & subject map
-  backlogBuckets = { '0': [], '1': [], '2': [], '3': [], '4': [], '5': [], '6+': [] };
-  studentBacklogSubjects = new Map();
-
-  // Track per-student, per-course cleared status & latest grade across filtered rows
-  const studentCourseMap = new Map();
-
-  if (!rows.length) {
-    const emptyMsg = !allRecords.length
-      ? 'No records loaded. Please load KTU result PDF(s) in Tab 1.'
-      : !hasSearched
-        ? 'Records are loaded. Select your filters and click "Search" to view results.'
-        : 'No records matching the selected filters.';
-    tbody.innerHTML =
-      `<tr><td colspan="9" style="text-align:center; padding:24px; color:#64748b;">${emptyMsg}</td></tr>`;
-  } else {
-    const frag = document.createDocumentFragment();
-    rows.forEach(r => {
-      if (!studentCourseMap.has(r.reg_no)) {
-        studentCourseMap.set(r.reg_no, new Map());
-      }
-      const courseMap = studentCourseMap.get(r.reg_no);
-      const prev = courseMap.get(r.course_code);
-      // If passed in any matching exam, treat course as cleared
-      if (!prev || r.status === 'PASS') {
-        courseMap.set(r.course_code, { status: r.status, grade: r.grade });
-      }
-
-      const tr = document.createElement('tr');
-      const badgeClass =
-        r.status === 'PASS' ? 'badge-pass'
-        : r.status === 'FAIL' ? 'badge-fail'
-        : 'badge-absent';
-
-      tr.innerHTML = `
-        <td>${r.reg_no}</td>
-        <td>${r.entry_type}</td>
-        <td>${r.department}</td>
-        <td>${r.batch}</td>
-        <td>${r.exam}</td>
-        <td>${r.course_code}</td>
-        <td>${r.course_name}</td>
-        <td>${r.grade}</td>
-        <td class="${badgeClass}">${r.status}</td>
-      `;
-      frag.appendChild(tr);
-    });
-    tbody.appendChild(frag);
-  }
-
-  // Group each student into their active backlog bucket and record backlog subjects
-  studentCourseMap.forEach((courseMap, regNo) => {
-    const backlogList = [];
-    courseMap.forEach((entry, courseCode) => {
-      if (entry.status !== 'PASS') {
-        backlogList.push(`${courseCode} (${entry.grade})`);
-      }
-    });
-
-    backlogList.sort();
-    studentBacklogSubjects.set(regNo, backlogList);
-    const activeBacklogs = backlogList.length;
-
-    if (activeBacklogs === 0) backlogBuckets['0'].push(regNo);
-    else if (activeBacklogs === 1) backlogBuckets['1'].push(regNo);
-    else if (activeBacklogs === 2) backlogBuckets['2'].push(regNo);
-    else if (activeBacklogs === 3) backlogBuckets['3'].push(regNo);
-    else if (activeBacklogs === 4) backlogBuckets['4'].push(regNo);
-    else if (activeBacklogs === 5) backlogBuckets['5'].push(regNo);
-    else backlogBuckets['6+'].push(regNo);
-  });
-
-  // Subject-wise active backlog count (sorted descending by count, then by code)
-  const subjectBacklogCounts = new Map(); // courseCode -> Set of regNos
-  const courseNameLookup = new Map();
-  rows.forEach(r => {
-    if (r.course_name && !courseNameLookup.has(r.course_code)) {
-      courseNameLookup.set(r.course_code, r.course_name);
-    }
-  });
-
-  studentCourseMap.forEach((courseMap, regNo) => {
-    courseMap.forEach((entry, courseCode) => {
-      if (entry.status !== 'PASS') {
-        if (!subjectBacklogCounts.has(courseCode)) {
-          subjectBacklogCounts.set(courseCode, new Set());
-        }
-        subjectBacklogCounts.get(courseCode).add(regNo);
-      }
-    });
-  });
-
-  const sortedSubjectBacklogs = [...subjectBacklogCounts.entries()]
-    .map(([code, regSet]) => ({
-      code,
-      name: courseNameLookup.get(code) || '',
-      count: regSet.size
-    }))
-    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
-
-  const subjCard = document.getElementById('subjectBacklogSummaryCard');
-  const subjBody = document.getElementById('subjectBacklogSummaryBody');
-  if (subjCard && subjBody) {
-    subjBody.innerHTML = '';
-    if (!sortedSubjectBacklogs.length) {
-      subjCard.style.display = 'none';
-    } else {
-      const frag = document.createDocumentFragment();
-      sortedSubjectBacklogs.forEach((item, idx) => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${idx + 1}</td>
-          <td><strong>${item.code}</strong></td>
-          <td>${item.name || '—'}</td>
-          <td style="text-align:center; font-weight:700; color:#b91c1c;">${item.count}</td>
-        `;
-        frag.appendChild(tr);
-      });
-      subjBody.appendChild(frag);
-      subjCard.style.display = 'block';
-    }
-  }
-
-  document.getElementById('statAllPass').textContent = backlogBuckets['0'].length;
-  document.getElementById('statB1').textContent = backlogBuckets['1'].length;
-  document.getElementById('statB2').textContent = backlogBuckets['2'].length;
-  document.getElementById('statB3').textContent = backlogBuckets['3'].length;
-  document.getElementById('statB4').textContent = backlogBuckets['4'].length;
-  document.getElementById('statB5').textContent = backlogBuckets['5'].length;
-  document.getElementById('statB6Plus').textContent = backlogBuckets['6+'].length;
-
-  const panel = document.getElementById('backlogIdsPanel');
-  if (panel) panel.style.display = 'none';
-  document.querySelectorAll('#summaryGrid .stat-card').forEach(c => c.classList.remove('active-bucket'));
-}
-
-function renderStudentSemesterRows(selectedSem) {
-  const tbody = document.getElementById('studentDetailsTableBody');
-  const tabsEl = document.getElementById('studentSemTabs');
-  if (!tbody || !tabsEl) return;
-
-  // Highlight active tab
-  tabsEl.querySelectorAll('.sem-tab').forEach(btn => {
-    const isActive = btn.dataset.sem === selectedSem;
-    btn.classList.toggle('active', isActive);
-    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-  });
-
-  tbody.innerHTML = '';
-  const frag = document.createDocumentFragment();
-  const semsToShow = selectedSem === 'ALL' ? studentSortedSemesters : [selectedSem];
-
-  semsToShow.forEach(sem => {
-    const courses = studentSemesterData.get(sem) || [];
-    if (!courses.length) return;
-
-    if (selectedSem === 'ALL') {
-      const headerTr = document.createElement('tr');
-      headerTr.innerHTML = `
-        <td colspan="7" style="background:#f1f5f9; color:#0f172a; font-weight:700; padding:10px 12px;">
-          ${sem === 'Other' ? 'Other / Unclassified' : `Semester ${sem.slice(1)} (${sem})`}
-        </td>
-      `;
-      frag.appendChild(headerTr);
-    }
-
-    courses
-      .slice()
-      .sort((a, b) => a.course_code.localeCompare(b.course_code))
-      .forEach(r => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>${r.exam}</td>
-          <td>${r.course_code}</td>
-          <td>${r.course_name}</td>
-          <td>${r.grade}</td>
-          <td style="text-align:center; font-weight:600;">${r.chances}</td>
-          <td class="${r.badgeClass}">${r.status}</td>
-          <td>${r.remarks}</td>
-        `;
-        frag.appendChild(tr);
-      });
-  });
-
-  tbody.appendChild(frag);
-}
-
-function lookupStudentDetails() {
-  const inputEl = document.getElementById('studentLookupInput');
-  const panel = document.getElementById('studentDetailsPanel');
-  const tabsEl = document.getElementById('studentSemTabs');
-  const regNo = (inputEl?.value || '').trim().toUpperCase();
-
-  if (!allRecords.length) {
-    panel.style.display = 'none';
-    setStatus('studentLookupStatus', 'Please load a folder of result PDFs first.', true);
-    return;
-  }
-
-  if (!regNo) {
-    panel.style.display = 'none';
-    setStatus('studentLookupStatus', 'Please enter a valid KTU ID (e.g., ADR24EC012).', true);
-    return;
-  }
-
-  const studentRecords = allRecords.filter(r => r.reg_no === regNo);
-
-  if (!studentRecords.length) {
-    panel.style.display = 'none';
-    setStatus('studentLookupStatus', `No records found for "${regNo}".`, true);
-    return;
-  }
-
-  // Group all attempts by course_code
-  const courseAttemptsMap = new Map();
-  studentRecords.forEach(r => {
-    if (!courseAttemptsMap.has(r.course_code)) {
-      courseAttemptsMap.set(r.course_code, []);
-    }
-    courseAttemptsMap.get(r.course_code).push(r);
-  });
-
-  const totalCourses = courseAttemptsMap.size;
-  let passedCourses = 0;
-  let backlogs = 0;
-  let clearedAfterFail = 0;
-
-  // Build consolidated rows grouped by earliest semester (S1, S2, ...)
-  studentSemesterData = new Map();
-
-  courseAttemptsMap.forEach((attempts, courseCode) => {
-    const semesters = attempts.map(a => extractSemester(a.exam));
-    semesters.sort((a, b) => getSemesterOrder(a) - getSemesterOrder(b));
-    const semester = semesters[0];
-
-    const hasFailed = attempts.some(a => a.status !== 'PASS');
-    const passAttempts = attempts.filter(a => a.status === 'PASS');
-    const latestPass = passAttempts.length ? passAttempts[passAttempts.length - 1] : null;
-    const latestAttempt = attempts[attempts.length - 1];
-    const passType = latestPass ? classifyAttemptType(latestPass.exam) : '';
-    const chances =
-      latestPass && passType === 'Revaluation'
-        ? Math.max(1, attempts.length - 1)
-        : attempts.length;
-
-    let finalStatus = '';
-    let finalGrade = '';
-    let finalExam = '';
-    let remarks = '';
-    let badgeClass = 'badge-absent';
-
-    if (latestPass) {
-      passedCourses++;
-      finalGrade = latestPass.grade;
-      finalExam = latestPass.exam;
-
-      if (hasFailed || chances >= 2) {
-        clearedAfterFail++;
-        finalStatus = 'CLEARED';
-        badgeClass = 'badge-pass';
-        const failDetail = attempts
-          .filter(a => a.status !== 'PASS')
-          .map(a => `${a.grade} (${classifyAttemptType(a.exam)})`)
-          .join(', ');
-        const viaLabel =
-          passType === 'Revaluation'
-            ? 'Revaluation'
-            : '<span class="text-supple">Supplementary</span>';
-        remarks = failDetail
-          ? `Cleared in ${chances} chance(s) — Failed [${failDetail}] → Passed via ${viaLabel}`
-          : `Passed via ${viaLabel} (${chances} chances)`;
-      } else {
-        finalStatus = 'PASS';
-        badgeClass = 'badge-pass';
-        remarks =
-          passType === 'Regular'
-            ? 'Passed in Regular'
-            : `Passed (${passType === 'Supplementary' ? '<span class="text-supple">Supplementary</span>' : passType})`;
-      }
-    } else {
-      backlogs++;
-      finalStatus = latestAttempt.status;
-      finalGrade = latestAttempt.grade;
-      finalExam = latestAttempt.exam;
-      badgeClass = latestAttempt.status === 'FAIL' ? 'badge-fail' : 'badge-absent';
-      remarks =
-        chances > 1
-          ? `Active backlog (${chances} chances attempted)`
-          : 'Active backlog (1 chance attempted)';
-    }
-
-    if (!studentSemesterData.has(semester)) {
-      studentSemesterData.set(semester, []);
-    }
-    studentSemesterData.get(semester).push({
-      course_code: courseCode,
-      course_name: attempts.find(a => a.course_name)?.course_name || '',
-      exam: finalExam,
-      grade: finalGrade,
-      chances,
-      status: finalStatus,
-      badgeClass,
-      remarks
-    });
-  });
-
-  studentSortedSemesters = [...studentSemesterData.keys()].sort(
-    (a, b) => getSemesterOrder(a) - getSemesterOrder(b)
-  );
-
-  const sample = studentRecords[0];
-  const info = studentRollMap.get(regNo);
-  const namePart = info
-    ? ` (${info.name}${info.rollNo ? `, Roll No: ${info.rollNo}` : ''})`
-    : '';
-  setStatus(
-    'studentLookupStatus',
-    `${regNo}${namePart} · ${sample.entry_type} · Dept: ${sample.department} · Batch: ${sample.batch} — ${clearedAfterFail} backlog course(s) cleared via Supplementary/Revaluation.`
-  );
-
-  document.getElementById('stuTotalCourses').textContent = totalCourses;
-  document.getElementById('stuPassedCourses').textContent = passedCourses;
-  document.getElementById('stuBacklogs').textContent = backlogs;
-
-  // Build semester tabs (All + S1, S2, ...)
-  tabsEl.innerHTML = '';
-  const allBtn = document.createElement('button');
-  allBtn.type = 'button';
-  allBtn.className = 'sem-tab';
-  allBtn.dataset.sem = 'ALL';
-  allBtn.setAttribute('role', 'tab');
-  allBtn.textContent = `All (${totalCourses})`;
-  allBtn.addEventListener('click', () => renderStudentSemesterRows('ALL'));
-  tabsEl.appendChild(allBtn);
-
-  studentSortedSemesters.forEach(sem => {
-    const count = studentSemesterData.get(sem).length;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sem-tab';
-    btn.dataset.sem = sem;
-    btn.setAttribute('role', 'tab');
-    btn.textContent = sem === 'Other' ? `Other (${count})` : `Semester ${sem.slice(1)} (${count})`;
-    btn.addEventListener('click', () => renderStudentSemesterRows(sem));
-    tabsEl.appendChild(btn);
-  });
-
-  // Default to the first semester tab (e.g., Semester 1)
-  const initialSem = studentSortedSemesters[0] || 'ALL';
-  renderStudentSemesterRows(initialSem);
-  panel.style.display = 'block';
-}
-
-async function processSelectedPdfs() {
-  const input = document.getElementById('pdfFilesInput');
-  const allFiles = input?.files;
-
-  if (!allFiles || !allFiles.length) {
-    setStatus('uploadStatus', 'Please select a folder containing KTU result PDF files first.', true);
-    return;
-  }
-
-  const { matched: files } = getAllPdfFiles(allFiles);
-
-  if (!files.length) {
-    allRecords = [];
-    currentRows = [];
-    hasSearched = false;
-    populateDropdowns();
-    renderTable([]);
-    setStatus('uploadStatus', 'No PDF files found in the selected folder.', true);
-    return;
-  }
-
-  setStatus('uploadStatus', `Reading ${files.length} PDF file(s)... please wait.`);
-
-  allRecords = [];
-  const examNames = new Set();
-  const failedFiles = [];
-  let lastSample = '';
-
-  for (let idx = 0; idx < files.length; idx++) {
-    const file = files[idx];
-    setStatus(
-      'uploadStatus',
-      `Processing ${idx + 1} of ${files.length}: ${file.webkitRelativePath || file.name}...`
-    );
+async function loadPdfs(fileList) {
+  const files = [...fileList].filter(f => /\.pdf$/i.test(f.name));
+  if (!files.length) return setStatus('uploadStatus', 'No PDF files in that selection.', true);
+  const found = [];
+  const problems = [];
+  for (let i = 0; i < files.length; i++) {
+    setStatus('uploadStatus', `Reading ${i + 1} of ${files.length}: ${files[i].name}`);
     try {
-      const parsed = await parseKtuPdf(file);
-      allRecords.push(...parsed.records);
-      lastSample = parsed.sampleText;
-      if (parsed.records.length) examNames.add(parsed.examName);
+      const rows = await parseKtuPdf(files[i]);
+      if (rows.length) found.push(...rows); else problems.push(`${files[i].name} (no results matched)`);
     } catch (err) {
-      console.error(`Failed to parse ${file.name}:`, err);
-      failedFiles.push(`${file.name} (${err.message})`);
+      problems.push(`${files[i].name} (${err.message})`);
     }
   }
+  // The same student, course and exam counts once, even if a PDF is loaded twice.
+  const unique = new Map();
+  found.forEach(r => unique.set(`${r.reg_no}|${r.course_code}|${r.exam}`, r));
+  records = [...unique.values()];
+  setStatus('uploadStatus',
+    `Loaded ${records.length} record(s) from ${files.length - problems.length} file(s).` +
+    (problems.length ? ` Skipped: ${problems.join('; ')}` : ''), !records.length);
+  refresh();
+}
 
-  if (!allRecords.length) {
-    const failMsg = failedFiles.length ? ` Errors: ${failedFiles.join('; ')}` : '';
-    setStatus(
-      'uploadStatus',
-      `No KTU register numbers/grades matched.${failMsg} Sample text: "${lastSample}"`,
-      true
-    );
-    currentRows = [];
-    hasSearched = false;
-    populateDropdowns();
-    renderTable([]);
-    return;
+function saveStudent(regRaw, nameRaw, rollNo = '') {
+  const reg = String(regRaw || '').toUpperCase().replace(/\s+/g, '').match(new RegExp(REG));
+  const name = String(nameRaw || '').replace(/\s+/g, ' ').trim();
+  if (!reg) return;
+  roll.set(reg[0], { name: name || roll.get(reg[0])?.name || '', rollNo: String(rollNo).trim() || roll.get(reg[0])?.rollNo || '' });
+}
+
+async function loadRoll(file) {
+  if (!file) return;
+  roll = new Map();
+  rollMeta = { className: '', advisor: '' };
+  try {
+    if (/\.pdf$/i.test(file.name)) {
+      const text = (await pdfPages(file)).join(' ').replace(/\s+/g, ' ');
+      const hits = [...text.matchAll(new RegExp(`\\b(${REG})\\b`, 'gi'))];
+      hits.forEach((m, i) => {
+        const chunk = text.slice(m.index + m[1].length, i + 1 < hits.length ? hits[i + 1].index : m.index + 70);
+        saveStudent(m[1], (chunk.match(/^[\s,:-]*([A-Za-z][A-Za-z.\s]{1,50})/) || [])[1]);
+      });
+    } else {
+      const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      wb.SheetNames.forEach(sheet => {
+        let regCol = -1, nameCol = -1, rollCol = -1;
+        XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: '' }).forEach(row => {
+          const cells = row.map(c => String(c ?? '').replace(/\s+/g, ' ').trim());
+          const joined = cells.join(' ').toLowerCase();
+          if (joined.includes('class name') && cells[1] && !/uni\s*reg/i.test(cells[1])) { rollMeta.className = cells[1]; return; }
+          if (joined.includes('faculty advisor') && cells[1]) { rollMeta.advisor = cells[1].replace(/,\s*$/, ''); return; }
+          const r = cells.findIndex(c => /uni\s*reg|reg\s*no|register|ktu\s*id/i.test(c));
+          const n = cells.findIndex(c => /\bname\b/i.test(c));
+          if (r !== -1 && n !== -1) { regCol = r; nameCol = n; rollCol = cells.findIndex(c => /roll\s*no|sl\s*no/i.test(c)); return; }
+          const idx = cells.findIndex(c => new RegExp(REG, 'i').test(c.replace(/\s+/g, '')));
+          if (idx === -1) return;
+          const at = regCol !== -1 ? regCol : idx;
+          const name = nameCol !== -1 ? cells[nameCol] : cells.slice(idx + 1).find(c => /[A-Za-z]{2,}/.test(c));
+          const no = rollCol !== -1 ? cells[rollCol] : /^\d+$/.test(cells[idx - 1] || '') ? cells[idx - 1] : '';
+          saveStudent(cells[at] || cells[idx], name, no);
+        });
+      });
+    }
+    if (!roll.size) setStatus('rollStatus', 'No KTU IDs found in that file.', true);
+    else setStatus('rollStatus', `Loaded ${roll.size} student(s)${rollMeta.className ? `, class ${rollMeta.className}` : ''}.`);
+  } catch (err) {
+    setStatus('rollStatus', `Could not read the roll list: ${err.message}`, true);
   }
+  $('rollOnly').checked = roll.size > 0;
+  refresh();
+}
 
-  const failedNote = failedFiles.length ? ` (${failedFiles.length} file(s) failed)` : '';
-  setStatus(
-    'uploadStatus',
-    `Loaded ${allRecords.length} course record(s) from ${files.length - failedFiles.length} file(s): ${[...examNames].join(', ')}${failedNote}`
-  );
-  hasSearched = false;
-  currentRows = [];
-  populateDropdowns();
-  renderTable([]);
-  setStatus(
-    'queryStatus',
-    `Loaded ${allRecords.length} record(s). Select filters (if needed) and click "Search" to display results.`
-  );
+/* ---------- Student model: built from full history, independent of file order ---------- */
+
+function scopedRecords() {
+  return $('rollOnly').checked ? records.filter(r => roll.has(r.reg_no)) : records;
+}
+
+function buildCourse(attempts) {
+  const list = attempts.map(a => ({ ...a, ...examInfo(a.exam) })).sort((a, b) => a.order - b.order);
+  // KTU keeps the better of original and revaluation, so a pass is never undone.
+  const passes = list.filter(a => a.status === 'PASS')
+    .sort((a, b) => (GRADE_POINTS[b.grade] ?? -1) - (GRADE_POINTS[a.grade] ?? -1) || b.order - a.order);
+  const final = passes[0] || list[list.length - 1];
+  const sittings = Math.max(1, list.filter(a => a.type !== 'Revaluation').length);
+  const failed = list.filter(a => a.status !== 'PASS');
+  let remarks;
+  if (!passes.length) remarks = `Active backlog (${sittings} chance(s))`;
+  else if (!failed.length) remarks = final.type === 'Regular' ? 'Passed in Regular' : `Passed (${final.type})`;
+  else remarks = `Cleared in ${sittings} chance(s) via ${final.type}`;
+  const sems = list.map(a => a.sem).sort((a, b) => semNo(a) - semNo(b));
+  return {
+    code: final.course_code, name: list.find(a => a.course_name)?.course_name || '',
+    sem: sems[0], exam: final.exam, grade: final.grade, chances: sittings,
+    status: !passes.length ? final.status : failed.length ? 'CLEARED' : 'PASS',
+    passed: passes.length > 0, remarks
+  };
+}
+
+function gpa(courses) {
+  let points = 0, total = 0;
+  const missing = [];
+  let withheld = false;
+  courses.forEach(c => {
+    if (credits[c.code] === 0 || c.grade === 'PASS') return;
+    if (c.status === 'WITHHELD') { withheld = true; return; }
+    if (credits[c.code] === undefined) { missing.push(c.code); return; }
+    points += credits[c.code] * (GRADE_POINTS[c.grade] ?? 0);
+    total += credits[c.code];
+  });
+  const ok = !missing.length && !withheld && total > 0;
+  return { value: ok ? points / total : null, points, total, missing, withheld };
+}
+
+function buildModel() {
+  const grouped = new Map();
+  scopedRecords().forEach(r => {
+    if (!grouped.has(r.reg_no)) grouped.set(r.reg_no, new Map());
+    const g = grouped.get(r.reg_no);
+    if (!g.has(r.course_code)) g.set(r.course_code, []);
+    g.get(r.course_code).push(r);
+  });
+  model = new Map();
+  grouped.forEach((byCourse, reg) => {
+    const courses = [...byCourse.values()].map(buildCourse)
+      .sort((a, b) => semNo(a.sem) - semNo(b.sem) || a.code.localeCompare(b.code));
+    const sample = byCourse.values().next().value[0];
+    const lateral = sample.entry_type === 'LATERAL';
+    const sems = uniq(courses.map(c => c.sem)).filter(s => s !== 'Other');
+    const sgpa = {};
+    sems.forEach(s => { sgpa[s] = gpa(courses.filter(c => c.sem === s)); });
+    // CGPA: lateral entry excludes S1 and S2.
+    const counted = sems.filter(s => !lateral || semNo(s) > 2);
+    const first = lateral ? 3 : 1;
+    const complete = counted.length > 0 && counted.every((s, i) => semNo(s) === first + i);
+    let cgpa = null;
+    if (complete && counted.every(s => sgpa[s].value != null)) {
+      cgpa = counted.reduce((n, s) => n + sgpa[s].points, 0) / counted.reduce((n, s) => n + sgpa[s].total, 0);
+    }
+    model.set(reg, {
+      reg, courses, sgpa, sems, cgpa, cgpaRange: cgpa == null ? '' : `${counted[0]}-${counted[counted.length - 1]}`,
+      dept: sample.department, batch: sample.batch, entry: sample.entry_type,
+      backlogs: courses.filter(c => !c.passed)
+    });
+  });
+}
+
+const byRollThenReg = (a, b) =>
+  (Number(roll.get(a.reg)?.rollNo) || 1e9) - (Number(roll.get(b.reg)?.rollNo) || 1e9) || a.reg.localeCompare(b.reg);
+
+/* ---------- Filter tab ---------- */
+
+function filteredRows() {
+  const v = id => $(id).value.trim();
+  return scopedRecords().filter(r =>
+    (!v('fExam') || r.exam === v('fExam')) && (!v('fDept') || r.department === v('fDept')) &&
+    (!v('fBatch') || r.batch === v('fBatch')) && (!v('fEntry') || r.entry_type === v('fEntry')) &&
+    (!v('fStatus') || r.status === v('fStatus')) &&
+    r.reg_no.includes(v('fReg').toUpperCase()) && r.course_code.includes(v('fCourse').toUpperCase()));
+}
+
+const BUCKETS = ['All Pass', '1 Backlog', '2 Backlogs', '3 Backlogs', '4 Backlogs', '5 Backlogs', '6 or more'];
+const ROW_HEAD = ['Register No', 'Name', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status'];
+const rowArray = r => [r.reg_no, nameOf(r.reg_no), r.entry_type, r.department, r.batch, r.exam, r.course_code, r.course_name, r.grade, r.status];
+
+function renderFilter() {
+  const rows = filteredRows();
+  const students = uniq(rows.map(r => r.reg_no)).map(reg => model.get(reg)).sort(byRollThenReg);
+  const groups = BUCKETS.map((_, i) => students.filter(s => Math.min(s.backlogs.length, 6) === i));
+  $('buckets').innerHTML = BUCKETS.map((label, i) =>
+    `<button class="stat-card ${i === 0 ? 'stat-green' : i < 3 ? 'stat-blue' : i < 5 ? 'stat-violet' : 'stat-red'} ${bucket === i ? 'active-bucket' : ''}" data-b="${i}"><span class="stat-value">${groups[i].length}</span><span class="stat-label">${label}</span></button>`).join('');
+  const panel = $('bucketPanel');
+  panel.hidden = bucket == null;
+  if (bucket != null) {
+    panel.innerHTML = `<h3 class="card-title">${BUCKETS[bucket]} (${groups[bucket].length})</h3><br>` + (groups[bucket].map(s =>
+      `<button class="id-chip" data-reg="${s.reg}"><span>${esc(s.reg)} ${esc(nameOf(s.reg))}</span><span>${esc(s.backlogs.map(c => `${c.code} (${c.grade})`).join(', '))}</span></button>`).join('') || '<p class="note">No students.</p>');
+  }
+  const subjects = new Map();
+  students.forEach(s => s.backlogs.forEach(c => {
+    const e = subjects.get(c.code) || { name: c.name, n: 0 };
+    e.n++; subjects.set(c.code, e);
+  }));
+  $('subjectBacklogs').innerHTML = table(['Code', 'Subject', 'Students'],
+    [...subjects].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).map(([c, e]) => [c, e.name, e.n]), 'No active backlogs.');
+  $('results').innerHTML = table(ROW_HEAD, rows.map(rowArray), records.length ? 'No matching records.' : 'Load result PDFs first.');
+  setStatus('queryStatus', records.length ? `${rows.length} record(s), ${students.length} student(s).` : '');
+}
+
+/* ---------- Analysis tab ---------- */
+
+const bar = p => ({ html: `<span class="bar"><i style="width:${p}%"></i></span>${p}%` });
+
+function analyse() {
+  const view = $('aView').value;
+  const exam = $('aExam').value;
+  $('aExam').disabled = view !== 'sitting' && view !== 'grades';
+  let head, rows, note;
+  const group = (items, key) => items.reduce((m, x) => m.set(key(x), [...(m.get(key(x)) || []), x]), new Map());
+  const recs = scopedRecords().filter(r => !exam || r.exam === exam);
+
+  if (view === 'sitting') {
+    note = 'Pass % = passed / (passed + failed + absent) in that exam. Withheld results are left out.';
+    head = ['Exam', 'Code', 'Subject', 'Appeared', 'Passed', 'Failed', 'Absent', 'Pass %'];
+    rows = [...group(recs, r => `${r.exam}|${r.course_code}`).values()].map(g => {
+      const n = s => g.filter(r => r.status === s).length;
+      const total = n('PASS') + n('FAIL') + n('ABSENT');
+      return [g[0].exam, g[0].course_code, g[0].course_name, total, n('PASS'), n('FAIL'), n('ABSENT'), pct(n('PASS'), total)];
+    }).sort((a, b) => a[0].localeCompare(b[0]) || a[7] - b[7]);
+  } else if (view === 'subject') {
+    note = 'Each student counted once, using the latest position after supplementary and revaluation.';
+    head = ['Code', 'Subject', 'Students', 'Passed', 'Backlog', 'Pass %'];
+    const all = [...model.values()].flatMap(s => s.courses).filter(c => c.status !== 'WITHHELD');
+    rows = [...group(all, c => c.code).values()].map(g => {
+      const passed = g.filter(c => c.passed).length;
+      return [g[0].code, g[0].name, g.length, passed, g.length - passed, pct(passed, g.length)];
+    }).sort((a, b) => a[5] - b[5]);
+  } else if (view === 'grades') {
+    note = 'Number of results with each grade.';
+    const grades = ['S', 'A+', 'A', 'B+', 'B', 'C+', 'C', 'D', 'P', 'PASS', 'LP', 'F', 'FE', 'I', 'AB', 'WH'].filter(g => recs.some(r => r.grade === g));
+    head = ['Code', 'Subject', ...grades];
+    rows = [...group(recs, r => r.course_code).values()].map(g =>
+      [g[0].course_code, g[0].course_name, ...grades.map(x => g.filter(r => r.grade === x).length)]).sort((a, b) => a[0].localeCompare(b[0]));
+  } else {
+    note = 'All-pass % = students with no active backlog / students with results.';
+    head = [view === 'dept' ? 'Department' : 'Batch', 'Students', 'All pass', 'With backlogs', 'All-pass %'];
+    rows = [...group([...model.values()], s => s[view])].map(([k, g]) => {
+      const clear = g.filter(s => !s.backlogs.length).length;
+      return [k, g.length, clear, g.length - clear, pct(clear, g.length)];
+    }).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  }
+  analysisRows = [head, ...rows];
+  $('aNote').textContent = note;
+  const hasPct = head[head.length - 1].includes('%');
+  $('analysis').innerHTML = table(head, hasPct ? rows.map(r => [...r.slice(0, -1), bar(r[r.length - 1])]) : rows, 'Load result PDFs first.');
+}
+
+/* ---------- Student lookup ---------- */
+
+function findStudent() {
+  const q = $('lookup').value.trim().toUpperCase();
+  if (!q) return null;
+  if (model.has(q)) return model.get(q);
+  const hits = [...model.values()].filter(s => nameOf(s.reg).toUpperCase().includes(q));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+function renderStudent(sem = 'ALL') {
+  const s = findStudent();
+  $('student').innerHTML = '';
+  if (!s) return setStatus('lookupStatus', $('lookup').value ? 'No single matching student in the current scope. Enter the full KTU ID.' : '', true);
+  setStatus('lookupStatus', `${s.reg} ${nameOf(s.reg)} · ${s.entry} · ${s.dept} · Batch ${s.batch}`);
+  const missing = uniq(Object.values(s.sgpa).flatMap(g => g.missing));
+  const card = (v, l, c) => `<div class="stat-card ${c}"><span class="stat-value">${v}</span><span class="stat-label">${l}</span></div>`;
+  $('student').innerHTML =
+    `<div class="summary-grid">${card(s.courses.length, 'Courses', 'stat-blue')}${card(s.courses.filter(c => c.passed).length, 'Passed / cleared', 'stat-green')}${card(s.backlogs.length, 'Backlogs', 'stat-red')}${card(two(s.cgpa), s.cgpa == null ? 'CGPA' : `CGPA (${s.cgpaRange}) · ${(s.cgpa * 10).toFixed(1)}%`, 'stat-violet')}</div>` +
+    table(['Semester', 'SGPA', 'Credits counted'], s.sems.map(x => [x, two(s.sgpa[x].value), s.sgpa[x].value == null ? '-' : s.sgpa[x].total])) +
+    (missing.length ? `<p class="note">Add credits in tab 2 for: ${esc(missing.join(', '))}</p>` : '') +
+    (s.cgpa == null && !missing.length ? '<p class="note">CGPA needs results for every semester from the first, with none withheld.</p>' : '') +
+    `<div class="sem-tabs">${['ALL', ...uniq(s.courses.map(c => c.sem))].map(x => `<button class="sem-tab ${x === sem ? 'active' : ''}" data-sem="${x}">${x === 'ALL' ? 'All' : x}</button>`).join('')}</div>` +
+    `<div class="table-wrap boxed">${table(['Sem', 'Exam', 'Code', 'Course', 'Grade', 'Chances', 'Status', 'Remarks'],
+      s.courses.filter(c => sem === 'ALL' || c.sem === sem).map(c => [c.sem, c.exam, c.code, c.name, c.grade, c.chances,
+        { html: `<span class="${c.passed ? 'badge-pass' : c.status === 'FAIL' ? 'badge-fail' : 'badge-absent'}">${c.status}</span>` }, c.remarks]))}</div>`;
+}
+
+/* ---------- Reports and exports ---------- */
+
+function newDoc() { return new window.jspdf.jsPDF('landscape'); }
+
+function pageNumbers(doc) {
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.text(`Generated by KTU SAMARTH (unofficial) - page ${i} of ${n}`, 14, doc.internal.pageSize.height - 7);
+  }
+}
+
+function drawCard(doc, s) {
+  doc.setFontSize(14);
+  doc.text('Student Report Card', 14, 15);
+  doc.setFontSize(10);
+  const info = roll.get(s.reg);
+  doc.text(`${s.reg}   ${info?.name || ''}${info?.rollNo ? `   Roll No: ${info.rollNo}` : ''}`, 14, 22);
+  doc.text(`Department: ${s.dept}   Batch: ${s.batch}   Entry: ${s.entry}   Active backlogs: ${s.backlogs.length}   CGPA: ${two(s.cgpa)}${s.cgpa == null ? '' : ` (${s.cgpaRange})`}`, 14, 28);
+  doc.text(`SGPA: ${s.sems.map(x => `${x} ${two(s.sgpa[x].value)}`).join('   ') || '-'}`, 14, 34);
+  doc.autoTable({
+    startY: 39, styles: { fontSize: 8 },
+    head: [['Sem', 'Code', 'Course', 'Grade', 'Chances', 'Status', 'Remarks']],
+    body: s.courses.map(c => [c.sem, c.code, c.name, c.grade, c.chances, c.status, c.remarks])
+  });
+}
+
+function reportStudents() {
+  return [...model.values()]
+    .filter(s => (!$('rDept').value || s.dept === $('rDept').value) && (!$('rBatch').value || s.batch === $('rBatch').value))
+    .sort(byRollThenReg);
+}
+
+function advisorData() {
+  const students = reportStudents();
+  const sems = uniq(students.flatMap(s => s.sems));
+  const clear = students.filter(s => !s.backlogs.length).length;
+  const missing = $('rollOnly').checked ? [...roll.keys()].filter(reg => !model.has(reg)) : [];
+  const subjects = new Map();
+  students.flatMap(s => s.courses).filter(c => c.status !== 'WITHHELD').forEach(c => {
+    const e = subjects.get(c.code) || [c.code, c.name, 0, 0];
+    e[2]++; if (c.passed) e[3]++;
+    subjects.set(c.code, e);
+  });
+  return {
+    students,
+    summary: [
+      ['Class', rollMeta.className || '-'], ['Faculty advisor', rollMeta.advisor || '-'],
+      ['Students with results', students.length], ['All pass', clear], ['With backlogs', students.length - clear],
+      ['All-pass %', pct(clear, students.length)],
+      ['Roll-list students without results', missing.map(r => `${r} ${nameOf(r)}`.trim()).join(', ') || 'None']
+    ],
+    head: ['Roll', 'Register No', 'Name', ...sems.map(s => `SGPA ${s}`), 'CGPA', 'Backlogs', 'Backlog subjects'],
+    list: students.map(s => [roll.get(s.reg)?.rollNo || '', s.reg, nameOf(s.reg), ...sems.map(x => two(s.sgpa[x]?.value)), two(s.cgpa), s.backlogs.length, s.backlogs.map(c => c.code).join(', ')]),
+    subjectHead: ['Code', 'Subject', 'Students', 'Passed', 'Pass %'],
+    subjects: [...subjects.values()].map(e => [...e, pct(e[3], e[2])]).sort((a, b) => a[4] - b[4])
+  };
+}
+
+function saveSheets(name, sheets) {
+  const wb = XLSX.utils.book_new();
+  Object.entries(sheets).forEach(([title, rows]) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), title));
+  XLSX.writeFile(wb, name);
+}
+
+function withStudents(fn) {
+  const d = advisorData();
+  if (!d.students.length) return setStatus('reportStatus', 'No students to report. Load results and check the filters.', true);
+  fn(d);
+  setStatus('reportStatus', `Report created for ${d.students.length} student(s).`);
+}
+
+/* ---------- Credits ---------- */
+
+function saveCredits() {
+  try { localStorage.setItem(CREDIT_KEY, JSON.stringify(credits)); } catch (e) { /* storage unavailable */ }
+}
+
+function courseList() {
+  const m = new Map();
+  records.forEach(r => {
+    const e = m.get(r.course_code) || { name: '', sem: examInfo(r.exam).sem };
+    e.name = e.name || r.course_name;
+    m.set(r.course_code, e);
+  });
+  return [...m].sort((a, b) => semNo(a[1].sem) - semNo(b[1].sem) || a[0].localeCompare(b[0]));
+}
+
+function renderCredits() {
+  $('creditBody').innerHTML = courseList().map(([code, c]) =>
+    `<tr><td>${code}</td><td>${esc(c.name)}</td><td>${c.sem}</td><td><input class="credit-input" type="number" min="0" max="20" step="0.5" data-code="${code}" value="${credits[code] ?? ''}" aria-label="Credits for ${code}"></td></tr>`
+  ).join('') || '<tr><td colspan="4">Load result PDFs first.</td></tr>';
+}
+
+async function importCredits(file) {
+  if (!file) return;
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    let n = 0;
+    XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).forEach(row => {
+      const cells = row.map(c => String(c).trim());
+      const i = cells.findIndex(c => /^(\d{2})?[A-Z]{2,6}\d{3}$/i.test(c));
+      const value = cells[cells.length - 1];
+      if (i === -1 || i === cells.length - 1 || value === '' || !(Number(value) >= 0 && Number(value) <= 20)) return;
+      credits[cells[i].toUpperCase()] = Number(value);
+      n++;
+    });
+    saveCredits();
+    setStatus('creditStatus', `Imported credits for ${n} course(s).`, !n);
+    refresh();
+  } catch (err) {
+    setStatus('creditStatus', `Could not read the file: ${err.message}`, true);
+  }
+}
+
+/* ---------- Wiring ---------- */
+
+function fillSelect(id, label, items) {
+  const sel = $(id), old = sel.value;
+  sel.innerHTML = `<option value="">${label}</option>`;
+  items.forEach(x => sel.add(new Option(x, x)));
+  sel.value = items.includes(old) ? old : '';
+}
+
+function refresh({ keepCredits = false } = {}) {
+  $('rollOnly').disabled = !roll.size;
+  if (!roll.size) $('rollOnly').checked = false;
+  buildModel();
+  const scoped = scopedRecords();
+  fillSelect('fExam', 'All exams', uniq(scoped.map(r => r.exam)));
+  fillSelect('aExam', 'All exams', uniq(scoped.map(r => r.exam)));
+  ['fDept', 'rDept'].forEach(id => fillSelect(id, 'All departments', uniq(scoped.map(r => r.department))));
+  ['fBatch', 'rBatch'].forEach(id => fillSelect(id, 'All batches', uniq(scoped.map(r => r.batch))));
+  $('studentOptions').innerHTML = [...model.keys()].sort().map(reg => `<option value="${reg}">${esc(nameOf(reg))}</option>`).join('');
+  $('scopeInfo').textContent = $('rollOnly').checked
+    ? `${model.size} of ${roll.size} listed students have results`
+    : records.length ? `All ${model.size} students` : '';
+  if (!keepCredits) renderCredits();
+  renderFilter();
+  analyse();
+  renderStudent();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  document.querySelectorAll('.main-tab').forEach(btn => {
-    btn.addEventListener('click', () => switchMainTab(btn.dataset.tab));
+  const on = (id, ev, fn) => $(id).addEventListener(ev, fn);
+  const showTab = id => {
+    document.querySelectorAll('.main-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === id));
+  };
+  document.querySelectorAll('.main-tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  ['pdfInput', 'pdfSingle'].forEach(id => on(id, 'change', e => loadPdfs(e.target.files)));
+  on('clearData', 'click', () => { records = []; $('pdfInput').value = $('pdfSingle').value = ''; setStatus('uploadStatus', ''); refresh(); });
+  on('rollInput', 'change', e => loadRoll(e.target.files[0]));
+  on('clearRoll', 'click', () => { roll = new Map(); rollMeta = { className: '', advisor: '' }; $('rollInput').value = ''; setStatus('rollStatus', ''); refresh(); });
+  on('rollOnly', 'change', () => refresh());
+
+  on('creditInput', 'change', e => importCredits(e.target.files[0]));
+  on('creditExport', 'click', () => saveSheets('KTU_course_credits.xlsx', {
+    Credits: [['Code', 'Course name', 'Semester', 'Credits'], ...courseList().map(([c, x]) => [c, x.name, x.sem, credits[c] ?? ''])]
+  }));
+  on('creditBody', 'change', e => {
+    const code = e.target.dataset.code, v = e.target.value;
+    if (v === '' || !(Number(v) >= 0)) delete credits[code]; else credits[code] = Number(v);
+    saveCredits();
+    refresh({ keepCredits: true });
   });
 
-  document.querySelectorAll('#summaryGrid .stat-card').forEach(card => {
-    card.addEventListener('click', () => showBacklogBucket(card.dataset.bucket));
-    card.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        showBacklogBucket(card.dataset.bucket);
-      }
-    });
+  ['fExam', 'fDept', 'fBatch', 'fEntry', 'fStatus'].forEach(id => on(id, 'change', renderFilter));
+  ['fReg', 'fCourse'].forEach(id => on(id, 'input', renderFilter));
+  on('resetFilters', 'click', () => {
+    ['fExam', 'fDept', 'fBatch', 'fEntry', 'fStatus', 'fReg', 'fCourse'].forEach(id => { $(id).value = ''; });
+    bucket = null;
+    renderFilter();
   });
-
-  document.getElementById('closeBacklogPanelBtn')?.addEventListener('click', () => {
-    const panel = document.getElementById('backlogIdsPanel');
-    if (panel) panel.style.display = 'none';
-    document.querySelectorAll('#summaryGrid .stat-card').forEach(c => c.classList.remove('active-bucket'));
+  on('buckets', 'click', e => {
+    const b = e.target.closest('[data-b]');
+    if (!b) return;
+    bucket = bucket === Number(b.dataset.b) ? null : Number(b.dataset.b);
+    renderFilter();
   });
-
-  document.getElementById('pdfFilesInput')?.addEventListener('change', processSelectedPdfs);
-  document.getElementById('parseBtn')?.addEventListener('click', processSelectedPdfs);
-
-  document.getElementById('clearDataBtn')?.addEventListener('click', () => {
-    document.getElementById('pdfFilesInput').value = '';
-    setStatus('uploadStatus', '');
-    allRecords = [];
-    currentRows = [];
-    hasSearched = false;
-    studentSemesterData = new Map();
-    studentSortedSemesters = [];
-    populateDropdowns();
-    renderTable([]);
-    setStatus('queryStatus', '');
-
-    const panel = document.getElementById('studentDetailsPanel');
-    if (panel) panel.style.display = 'none';
-    setStatus('studentLookupStatus', '');
+  on('bucketPanel', 'click', e => {
+    const b = e.target.closest('[data-reg]');
+    if (!b) return;
+    $('lookup').value = b.dataset.reg;
+    renderStudent();
+    showTab('tab-student');
   });
-
-  document.getElementById('rollListInput')?.addEventListener('change', processRollListFile);
-  document.getElementById('loadRollListBtn')?.addEventListener('click', processRollListFile);
-  document.getElementById('clearRollListBtn')?.addEventListener('click', () => {
-    const inp = document.getElementById('rollListInput');
-    if (inp) inp.value = '';
-    studentNameMap = new Map();
-    studentRollMap = new Map();
-    rollListMeta = { className: '', facultyAdvisor: '' };
-    setStatus('rollListStatus', '');
-    if (allRecords.length && hasSearched) applyFilters();
+  on('xlsxRows', 'click', () => {
+    const rows = filteredRows();
+    if (!rows.length) return alert('No records to export.');
+    saveSheets('KTU_SAMARTH_Results.xlsx', { 'KTU Results': [ROW_HEAD, ...rows.map(rowArray)] });
   });
-
-  document.getElementById('applyFiltersBtn')?.addEventListener('click', applyFilters);
-  document.getElementById('resetFiltersBtn')?.addEventListener('click', () => {
-    ['filterExam', 'filterDept', 'filterBatch', 'filterEntry', 'filterStatus', 'filterRegNo', 'filterCourse']
-      .forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
-      });
-    hasSearched = false;
-    currentRows = [];
-    renderTable([]);
-    setStatus(
-      'queryStatus',
-      allRecords.length ? 'Filters reset. Click "Search" to display results.' : ''
-    );
-  });
-
-  document.getElementById('getStudentDetailsBtn')?.addEventListener('click', lookupStudentDetails);
-  document.getElementById('studentLookupInput')?.addEventListener('keydown', e => {
-    if (e.key === 'Enter') lookupStudentDetails();
-  });
-  document.getElementById('clearStudentLookupBtn')?.addEventListener('click', () => {
-    const inp = document.getElementById('studentLookupInput');
-    if (inp) inp.value = '';
-    const panel = document.getElementById('studentDetailsPanel');
-    if (panel) panel.style.display = 'none';
-    setStatus('studentLookupStatus', '');
-  });
-
-  document.getElementById('exportExcelBtn')?.addEventListener('click', () => {
-    if (!currentRows.length) return alert('No records to export.');
-    const ws = XLSX.utils.json_to_sheet(currentRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'KTU Results');
-    XLSX.writeFile(wb, 'KTU_SAMARTH_Results.xlsx');
-  });
-
-  document.getElementById('exportPdfBtn')?.addEventListener('click', () => {
-    if (!currentRows.length) return alert('No records to export.');
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF('landscape');
-    doc.text('KTU SAMARTH — Filtered Result Report', 14, 15);
-    doc.autoTable({
-      startY: 22,
-      head: [['Register No', 'Type', 'Dept', 'Batch', 'Exam', 'Course Code', 'Course Name', 'Grade', 'Status']],
-      body: currentRows.map(r => [
-        r.reg_no, r.entry_type, r.department, r.batch, r.exam, r.course_code, r.course_name, r.grade, r.status
-      ])
-    });
+  on('pdfRows', 'click', () => {
+    const rows = filteredRows();
+    if (!rows.length) return alert('No records to export.');
+    const doc = newDoc();
+    doc.text('KTU SAMARTH - Filtered Result Report', 14, 15);
+    doc.autoTable({ startY: 22, styles: { fontSize: 7 }, head: [ROW_HEAD], body: rows.map(rowArray) });
+    pageNumbers(doc);
     doc.save('KTU_SAMARTH_Results.pdf');
   });
 
-  renderTable([]);
+  ['aView', 'aExam'].forEach(id => on(id, 'change', analyse));
+  on('xlsxAnalysis', 'click', () => {
+    if (analysisRows.length < 2) return alert('Nothing to export.');
+    saveSheets('KTU_pass_analysis.xlsx', { Analysis: analysisRows });
+  });
+
+  on('lookupBtn', 'click', () => renderStudent());
+  on('lookup', 'keydown', e => { if (e.key === 'Enter') renderStudent(); });
+  on('student', 'click', e => { if (e.target.dataset.sem) renderStudent(e.target.dataset.sem); });
+  on('cardBtn', 'click', () => {
+    const s = findStudent();
+    if (!s) return setStatus('lookupStatus', 'Enter a student first.', true);
+    const doc = newDoc();
+    drawCard(doc, s);
+    pageNumbers(doc);
+    doc.save(`Report_${s.reg}.pdf`);
+  });
+
+  on('allCards', 'click', () => withStudents(d => {
+    const doc = newDoc();
+    d.students.forEach((s, i) => { if (i) doc.addPage(); drawCard(doc, s); });
+    pageNumbers(doc);
+    doc.save('KTU_report_cards.pdf');
+  }));
+  on('advisorPdf', 'click', () => withStudents(d => {
+    const doc = newDoc();
+    doc.text('Class Advisor Summary', 14, 15);
+    doc.autoTable({ startY: 20, theme: 'plain', styles: { fontSize: 9 }, body: d.summary });
+    doc.autoTable({ startY: doc.lastAutoTable.finalY + 6, styles: { fontSize: 8 }, head: [d.head], body: d.list });
+    doc.addPage();
+    doc.text('Subject-wise pass percentage', 14, 15);
+    doc.autoTable({ startY: 20, styles: { fontSize: 8 }, head: [d.subjectHead], body: d.subjects });
+    pageNumbers(doc);
+    doc.save('KTU_advisor_summary.pdf');
+  }));
+  on('advisorXlsx', 'click', () => withStudents(d => saveSheets('KTU_advisor_summary.xlsx', {
+    Summary: d.summary, Students: [d.head, ...d.list], Subjects: [d.subjectHead, ...d.subjects]
+  })));
+
+  refresh();
 });
