@@ -976,4 +976,3 @@ document.addEventListener('DOMContentLoaded', () => {
 
   renderTable([]);
 });
-```[cite: 1]
