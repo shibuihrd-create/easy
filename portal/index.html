@@ -1,452 +1,141 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="KTU SAMARTH — Student Academic Monitoring And Result Tracking Hub">
-  <title>KTU SAMARTH — Multiple Exams Analysis</title>
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf/dist/jspdf.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable/dist/jspdf.plugin.autotable.min.js"></script>
-  <style>
-    .main-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 0 0 18px;
-    }
-    .main-tab {
-      flex: 1;
-      min-width: 190px;
-      padding: 12px 16px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      background: #f8fafc;
-      color: #334155;
-      font-size: 0.95rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .main-tab:hover {
-      background: #e2e8f0;
-    }
-    .main-tab.active {
-      background: #1e3a8a;
-      color: #ffffff;
-      border-color: #1e3a8a;
-      box-shadow: 0 4px 12px rgba(30, 58, 138, 0.2);
-    }
-    .tab-panel {
-      display: none;
-    }
-    .tab-panel.active {
-      display: block;
-    }
-    .sem-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 14px 0 12px;
-      border-bottom: 2px solid #e2e8f0;
-      padding-bottom: 8px;
-    }
-    .sem-tab {
-      padding: 7px 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #f8fafc;
-      color: #334155;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .sem-tab:hover {
-      background: #e2e8f0;
-    }
-    .sem-tab.active {
-      background: #1e3a8a;
-      color: #ffffff;
-      border-color: #1e3a8a;
-    }
-    .text-supple {
-      color: #ea580c;
-      font-weight: 600;
-    }
-    .stat-card.clickable {
-      cursor: pointer;
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
-    }
-    .stat-card.clickable:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
-    }
-    .stat-card.active-bucket {
-      outline: 2px solid #1e3a8a;
-      outline-offset: 2px;
-    }
-    .bucket-panel {
-      margin: 14px 0 18px;
-      padding: 14px 16px;
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-    }
-    .bucket-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .id-chips {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .id-chip {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 12px;
-      width: 100%;
-      text-align: left;
-      padding: 8px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      background: #ffffff;
-      color: #1e3a8a;
-      font-size: 0.85rem;
-      font-weight: 600;
-      cursor: pointer;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-    }
-    .id-chip:hover {
-      background: #1e3a8a;
-      color: #ffffff;
-      border-color: #1e3a8a;
-    }
-    .id-chip .chip-student {
-      flex-shrink: 0;
-    }
-    .id-chip .chip-subjects {
-      color: #b91c1c;
-      font-weight: 600;
-      margin-left: 8px;
-      white-space: nowrap;
-    }
-    .id-chip:hover .chip-subjects {
-      color: #fecaca;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KTU SAMARTH — Result Analysis</title>
+<link rel="stylesheet" href="style.css?v=3">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
 </head>
 <body>
-  <div class="container">
-    <div class="top-nav">
-      <a href="../" class="back-btn">&larr; Back to Home</a>
-    </div>
+<div class="container">
+  <div class="top-nav"><a href="../" class="back-btn">&larr; Back to Home</a></div>
+  <header class="portal-header">
+    <div class="top-accent-bar"></div>
+    <div class="header-content"><div class="brand-block">
+      <h1 class="brand-title">KTU SAMARTH</h1>
+      <div class="divider"></div>
+      <p class="brand-subtitle">Student Academic Monitoring And Result Tracking Hub</p>
+    </div></div>
+  </header>
+  <main>
+    <nav class="main-tabs">
+      <button class="main-tab active" data-tab="tab-load">1. Load Files</button>
+      <button class="main-tab" data-tab="tab-credits">2. Credits</button>
+      <button class="main-tab" data-tab="tab-filter">3. Filter &amp; Backlogs</button>
+      <button class="main-tab" data-tab="tab-analysis">4. Pass % Analysis</button>
+      <button class="main-tab" data-tab="tab-student">5. Student Lookup</button>
+      <button class="main-tab" data-tab="tab-reports">6. Reports</button>
+    </nav>
+    <label class="scope-bar">
+      <input type="checkbox" id="rollOnly" disabled>
+      <span>Process only students in the uploaded roll list</span>
+      <span id="scopeInfo" class="note"></span>
+    </label>
 
-    <header class="portal-header">
-      <div class="top-accent-bar" aria-hidden="true"></div>
-      <div class="header-content">
-        <div class="brand-block">
-          <h1 class="brand-title">
-            KTU
-            <span class="samarth-word">
-              <span class="c1">S</span><span class="c2">A</span><span class="c3">M</span><span class="c4">A</span><span class="c5">R</span><span class="c6">T</span><span class="c7">H</span>
-            </span>
-          </h1>
-          <div class="divider" aria-hidden="true"></div>
-          <p class="brand-subtitle">
-            <span class="cap c1">S</span>tudent
-            <span class="cap c2">A</span>cademic
-            <span class="cap c3">M</span>onitoring
-            <span class="cap c4">A</span>nd
-            <span class="cap c5">R</span>esult
-            <span class="cap c6">T</span>racking
-            <span class="cap c7">H</span>ub
-          </p>
+    <section id="tab-load" class="tab-panel active">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">KTU result PDFs</h2><span class="card-hint">Processed in your browser</span></div>
+        <label>Select a folder of result PDFs<input type="file" id="pdfInput" webkitdirectory multiple></label>
+        <p class="note">Or pick individual files:</p>
+        <input type="file" id="pdfSingle" accept=".pdf" multiple>
+        <div class="action-row"><button id="clearData" class="btn btn-secondary">Clear results</button></div>
+        <p id="uploadStatus" class="status-text" role="status"></p>
+      </div>
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Student roll list (optional)</h2><span class="card-hint">Excel, CSV or PDF with KTU ID and name</span></div>
+        <input type="file" id="rollInput" accept=".xlsx,.xls,.csv,.pdf">
+        <div class="action-row"><button id="clearRoll" class="btn btn-secondary">Clear roll list</button></div>
+        <p id="rollStatus" class="status-text" role="status"></p>
+      </div>
+    </section>
+
+    <section id="tab-credits" class="tab-panel">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Course credits for SGPA / CGPA</h2><span class="card-hint">Result PDFs do not contain credits</span></div>
+        <p class="note">Take credits from your scheme's curriculum. Enter 0 for courses that do not count (mandatory non-credit, or minor courses you want left out). Credits are remembered in this browser.</p>
+        <div class="action-row">
+          <label>Import credits (Excel/CSV: Code, Credits)<input type="file" id="creditInput" accept=".xlsx,.xls,.csv"></label>
+          <div class="action-group"><button id="creditExport" class="btn btn-excel">Download credit sheet</button></div>
+        </div>
+        <p id="creditStatus" class="status-text" role="status"></p>
+        <div class="table-wrap boxed"><table><thead><tr><th>Code</th><th>Course name</th><th>Semester</th><th>Credits</th></tr></thead><tbody id="creditBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="tab-filter" class="tab-panel">
+      <div class="card">
+        <div class="filter-grid">
+          <label>Exam<select id="fExam"></select></label>
+          <label>Department<select id="fDept"></select></label>
+          <label>Batch<select id="fBatch"></select></label>
+          <label>Entry type<select id="fEntry"><option value="">All</option><option value="REGULAR">Regular</option><option value="LATERAL">Lateral Entry</option></select></label>
+          <label>Status<select id="fStatus"><option value="">All</option><option>PASS</option><option>FAIL</option><option>ABSENT</option><option>WITHHELD</option></select></label>
+          <label>Register no<input id="fReg"></label>
+          <label>Course code<input id="fCourse"></label>
+        </div>
+        <div class="action-row">
+          <div class="action-group"><button id="resetFilters" class="btn btn-secondary">Reset filters</button></div>
+          <div class="action-group"><button id="xlsxRows" class="btn btn-excel">Export Excel</button><button id="pdfRows" class="btn btn-pdf">Export PDF</button></div>
         </div>
       </div>
-    </header>
+      <p class="note">Filters choose which students and rows are shown. Backlog counts always use each student's full history.</p>
+      <div class="summary-grid" id="buckets"></div>
+      <div class="card" id="bucketPanel" hidden></div>
+      <div class="card"><h3 class="card-title">Subject-wise active backlogs</h3><div class="table-wrap" id="subjectBacklogs"></div></div>
+      <p id="queryStatus" class="status-text"></p>
+      <div class="table-card"><div class="table-wrap" id="results"></div></div>
+    </section>
 
-    <main>
-      <!-- MAIN NAVIGATION TABS -->
-      <div class="main-tabs" role="tablist" aria-label="Portal sections">
-        <button type="button" class="main-tab active" data-tab="tab-load" role="tab" aria-selected="true">
-          1. Load KTU Result PDF(s)
-        </button>
-        <button type="button" class="main-tab" data-tab="tab-filter" role="tab" aria-selected="false">
-          2. Filter &amp; Export Report
-        </button>
-        <button type="button" class="main-tab" data-tab="tab-student" role="tab" aria-selected="false">
-          3. Student KTU ID Lookup
-        </button>
-      </div>
-
-      <!-- TAB 1: LOAD PDF(s) FROM FOLDER & OPTIONAL ROLL LIST -->
-      <div id="tab-load" class="tab-panel active" role="tabpanel">
-        <section class="card" aria-label="Load KTU Result PDFs">
-          <div class="card-header">
-            <h2 class="card-title">1. Load KTU Result PDF(s)</h2>
-            <span class="card-hint">Processed instantly in your browser &middot; Nothing is uploaded or stored</span>
-          </div>
-
-          <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
-            <label for="pdfFilesInput" style="flex:1; min-width:260px;">
-              Select a folder containing KTU Result PDF files
-              <input
-                type="file"
-                id="pdfFilesInput"
-                webkitdirectory
-                directory
-                multiple
-                accept="application/pdf,.pdf"
-              >
-            </label>
-            <div class="action-group" style="align-self:flex-end;">
-              <button type="button" id="parseBtn" class="btn btn-primary">Generate Report</button>
-              <button type="button" id="clearDataBtn" class="btn btn-secondary">Clear</button>
-            </div>
-          </div>
-
-          <p id="uploadStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
-        </section>
-
-        <section class="card" aria-label="Load Student Roll List" style="margin-top:16px;">
-          <div class="card-header">
-            <h2 class="card-title">Optional: Load Student Roll List</h2>
-            <span class="card-hint">Upload Excel (.xlsx/.xls), CSV, or PDF containing KTU ID and Student Name</span>
-          </div>
-
-          <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
-            <label for="rollListInput" style="flex:1; min-width:260px;">
-              Select Roll List file (.xlsx, .xls, .csv, or .pdf)
-              <input
-                type="file"
-                id="rollListInput"
-                accept=".xlsx,.xls,.csv,.pdf,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
-              >
-            </label>
-            <div class="action-group" style="align-self:flex-end;">
-              <button type="button" id="loadRollListBtn" class="btn btn-primary">Load Roll List</button>
-              <button type="button" id="clearRollListBtn" class="btn btn-secondary">Clear Roll List</button>
-            </div>
-          </div>
-
-          <p id="rollListStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
-        </section>
-      </div>
-
-      <!-- TAB 2: FILTER, BACKLOG DISTRIBUTION & EXPORT -->
-      <div id="tab-filter" class="tab-panel" role="tabpanel">
-        <section class="card filter-card" aria-label="Filter Results">
-          <div class="card-header">
-            <h2 class="card-title">2. Filter &amp; Export Report</h2>
-            <span class="card-hint">Filter across all loaded PDFs and download Excel or PDF</span>
-          </div>
-
-          <div class="filter-grid">
-            <label for="filterExam">Exam
-              <select id="filterExam"><option value="">All Exams</option></select>
-            </label>
-            <label for="filterDept">Department
-              <select id="filterDept"><option value="">All Departments</option></select>
-            </label>
-            <label for="filterBatch">Batch
-              <select id="filterBatch"><option value="">All Batches</option></select>
-            </label>
-            <label for="filterEntry">Entry Type
-              <select id="filterEntry">
-                <option value="">All</option>
-                <option value="REGULAR">Regular</option>
-                <option value="LATERAL">Lateral Entry</option>
-              </select>
-            </label>
-            <label for="filterStatus">Status
-              <select id="filterStatus">
-                <option value="">All</option>
-                <option value="PASS">PASS</option>
-                <option value="FAIL">FAIL</option>
-                <option value="ABSENT">ABSENT</option>
-                <option value="WITHHELD">WITHHELD</option>
-              </select>
-            </label>
-            <label for="filterRegNo">Register No
-              <input type="text" id="filterRegNo" placeholder="e.g., ADR22EC001">
-            </label>
-            <label for="filterCourse">Course Code
-              <input type="text" id="filterCourse" placeholder="e.g., ECT402">
-            </label>
-          </div>
-
-          <div class="action-row">
-            <div class="action-group">
-              <button type="button" id="applyFiltersBtn" class="btn btn-primary">Search</button>
-              <button type="button" id="resetFiltersBtn" class="btn btn-secondary">Reset Filters</button>
-            </div>
-            <div class="action-group">
-              <button type="button" id="exportExcelBtn" class="btn btn-excel">Export Excel</button>
-              <button type="button" id="exportPdfBtn" class="btn btn-pdf">Export PDF</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- BACKLOG DISTRIBUTION KPI CARDS -->
-        <section class="summary-grid" id="summaryGrid" aria-label="Student Backlog Summary" style="grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));">
-          <div class="stat-card stat-green clickable" data-bucket="0" role="button" tabindex="0">
-            <span class="stat-value" id="statAllPass">0</span>
-            <small class="stat-label">All Pass</small>
-          </div>
-          <div class="stat-card stat-blue clickable" data-bucket="1" role="button" tabindex="0">
-            <span class="stat-value" id="statB1">0</span>
-            <small class="stat-label">1 Backlog</small>
-          </div>
-          <div class="stat-card stat-blue clickable" data-bucket="2" role="button" tabindex="0">
-            <span class="stat-value" id="statB2">0</span>
-            <small class="stat-label">2 Backlogs</small>
-          </div>
-          <div class="stat-card stat-violet clickable" data-bucket="3" role="button" tabindex="0">
-            <span class="stat-value" id="statB3">0</span>
-            <small class="stat-label">3 Backlogs</small>
-          </div>
-          <div class="stat-card stat-violet clickable" data-bucket="4" role="button" tabindex="0">
-            <span class="stat-value" id="statB4">0</span>
-            <small class="stat-label">4 Backlogs</small>
-          </div>
-          <div class="stat-card stat-red clickable" data-bucket="5" role="button" tabindex="0">
-            <span class="stat-value" id="statB5">0</span>
-            <small class="stat-label">5 Backlogs</small>
-          </div>
-          <div class="stat-card stat-red clickable" data-bucket="6+" role="button" tabindex="0">
-            <span class="stat-value" id="statB6Plus">0</span>
-            <small class="stat-label">&ge;6 Backlogs</small>
-          </div>
-        </section>
-
-        <!-- LIST OF KTU IDs FOR SELECTED BACKLOG CARD -->
-        <div id="backlogIdsPanel" class="bucket-panel" style="display:none;">
-          <div class="bucket-header">
-            <strong id="backlogIdsTitle">Students</strong>
-            <button type="button" id="closeBacklogPanelBtn" class="btn btn-secondary" style="padding:4px 10px; font-size:0.8rem;">Close</button>
-          </div>
-          <div id="backlogIdsList" class="id-chips"></div>
+    <section id="tab-analysis" class="tab-panel">
+      <div class="card">
+        <div class="filter-grid">
+          <label>View<select id="aView">
+            <option value="sitting">Subject pass % in each exam</option>
+            <option value="subject">Subject pass % to date</option>
+            <option value="dept">Department-wise all-pass %</option>
+            <option value="batch">Batch-wise all-pass %</option>
+            <option value="grades">Grade distribution by subject</option>
+          </select></label>
+          <label>Exam<select id="aExam"></select></label>
         </div>
-
-        <!-- SUBJECT-WISE BACKLOG SUMMARY (SORTED HIGHEST TO LOWEST) -->
-        <section class="card" id="subjectBacklogSummaryCard" style="display:none; margin:14px 0 18px;" aria-label="Subject-wise Backlog Count">
-          <div class="card-header">
-            <h3 class="card-title" style="font-size:1rem; margin:0;">Subject-wise Backlog Count</h3>
-            <span class="card-hint">Sorted by number of students with active backlogs (highest first)</span>
-          </div>
-          <div class="table-wrap" style="margin-top:10px; border:1px solid #e2e8f0; border-radius:8px; max-height:280px; overflow-y:auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th style="width:60px;">#</th>
-                  <th>Subject Code</th>
-                  <th>Subject Name</th>
-                  <th style="text-align:center; width:160px;">Backlog Students</th>
-                </tr>
-              </thead>
-              <tbody id="subjectBacklogSummaryBody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <p id="queryStatus" class="status-text" role="status" aria-live="polite"></p>
-
-        <!-- RESULTS TABLE -->
-        <section class="table-card" aria-label="Filtered Results Table">
-          <div class="table-wrap">
-            <table id="resultsTable">
-              <thead>
-                <tr>
-                  <th>Register No</th>
-                  <th>Type</th>
-                  <th>Dept</th>
-                  <th>Batch</th>
-                  <th>Exam</th>
-                  <th>Course Code</th>
-                  <th>Course Name</th>
-                  <th>Grade</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="resultsTableBody"></tbody>
-            </table>
-          </div>
-        </section>
+        <p class="note" id="aNote"></p>
+        <div class="table-wrap boxed" id="analysis"></div>
+        <div class="action-row"><button id="xlsxAnalysis" class="btn btn-excel">Export this view</button></div>
       </div>
+    </section>
 
-      <!-- TAB 3: STUDENT KTU ID LOOKUP -->
-      <div id="tab-student" class="tab-panel" role="tabpanel">
-        <section class="card" aria-label="Student KTU ID Lookup">
-          <div class="card-header">
-            <h2 class="card-title">3. Student KTU ID Lookup</h2>
-            <span class="card-hint">Semester-wise consolidated results, backlogs, chances appeared, and cleared attempts</span>
-          </div>
-
-          <div class="action-row" style="margin-top:0; padding-top:0; border-top:none;">
-            <label for="studentLookupInput" style="flex:1; min-width:260px;">
-              Student KTU ID (Register No)
-              <input type="text" id="studentLookupInput" placeholder="e.g., ADR24EC012">
-            </label>
-            <div class="action-group" style="align-self:flex-end;">
-              <button type="button" id="getStudentDetailsBtn" class="btn btn-primary">Get Details</button>
-              <button type="button" id="clearStudentLookupBtn" class="btn btn-secondary">Clear</button>
-            </div>
-          </div>
-
-          <p id="studentLookupStatus" class="status-text" style="margin:12px 0 0;" role="status" aria-live="polite"></p>
-
-          <div id="studentDetailsPanel" style="display:none; margin-top:16px;">
-            <div class="summary-grid" style="margin-bottom:14px;">
-              <div class="stat-card stat-blue">
-                <span class="stat-value" id="stuTotalCourses">0</span>
-                <small class="stat-label">Total Courses</small>
-              </div>
-              <div class="stat-card stat-green">
-                <span class="stat-value" id="stuPassedCourses">0</span>
-                <small class="stat-label">Passed / Cleared</small>
-              </div>
-              <div class="stat-card stat-red">
-                <span class="stat-value" id="stuBacklogs">0</span>
-                <small class="stat-label">Backlogs</small>
-              </div>
-            </div>
-
-            <div id="studentSemTabs" class="sem-tabs" role="tablist" aria-label="Semester tabs"></div>
-
-            <div class="table-wrap" style="border:1px solid #e2e8f0; border-radius:10px;">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Exam</th>
-                    <th>Course Code</th>
-                    <th>Course Name</th>
-                    <th>Grade</th>
-                    <th>Chances</th>
-                    <th>Status</th>
-                    <th>Remarks</th>
-                  </tr>
-                </thead>
-                <tbody id="studentDetailsTableBody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
+    <section id="tab-student" class="tab-panel">
+      <div class="card">
+        <label>Student KTU ID or name<input id="lookup" list="studentOptions" placeholder="e.g. ADR24EC012"></label>
+        <datalist id="studentOptions"></datalist>
+        <div class="action-row"><div class="action-group"><button id="lookupBtn" class="btn btn-primary">Get details</button><button id="cardBtn" class="btn btn-pdf">Report card PDF</button></div></div>
+        <p id="lookupStatus" class="status-text"></p>
+        <div id="student"></div>
       </div>
-    </main>
+    </section>
 
-    <footer class="portal-footer">
-      <p>KTU SAMARTH &middot; Instant Client-Side PDF Report Generator</p>
-    </footer>
-  </div>
-
-  <script src="app.js?v=17"></script>
+    <section id="tab-reports" class="tab-panel">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Printable reports</h2><span class="card-hint">Covers the students in the current scope</span></div>
+        <div class="filter-grid">
+          <label>Department<select id="rDept"></select></label>
+          <label>Batch<select id="rBatch"></select></label>
+        </div>
+        <div class="action-row"><div class="action-group">
+          <button id="advisorPdf" class="btn btn-pdf">Advisor summary (PDF)</button>
+          <button id="advisorXlsx" class="btn btn-excel">Advisor summary (Excel)</button>
+          <button id="allCards" class="btn btn-primary">All report cards (PDF)</button>
+        </div></div>
+        <p id="reportStatus" class="status-text"></p>
+      </div>
+    </section>
+  </main>
+  <footer class="portal-footer"><p>KTU SAMARTH &middot; Client-side report generator. Unofficial: verify against KTU grade cards.</p></footer>
+</div>
+<script src="app.js?v=18"></script>
 </body>
 </html>
